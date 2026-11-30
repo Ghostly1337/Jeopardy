@@ -90,13 +90,16 @@ test('Fremder Token kann einen aktiven Raum nicht übernehmen, derselbe Token sc
   assert.equal(h1.closed.code, 4009, 'alte Host-Verbindung wird ersetzt');
 });
 
-test('Nach langer Abwesenheit darf ein anderer Token den Raum übernehmen', async () => {
+test('Host offline: fremder Token kann nicht kapern, erst wenn der Raum abgelaufen ist', async () => {
   let t = 1_000_000;
   const hub = createHub({ now: () => t });
   const h = await hostIn(hub);
   hub.closed(h);
   const early = await hostIn(hub, 'ABCD', { token: 'fremdertoken-bbbbbbb' });
   assert.equal(early.last().status, 409);
+  t += 6 * 3600_000; // Host stundenlang weg
+  assert.equal((await hostIn(hub, 'ABCD', { token: 'fremdertoken-bbbbbbb' })).last().status, 409);
+  assert.ok(WS_LIMITS.hostTakeoverMs >= WS_LIMITS.roomTtlMs);
   t += WS_LIMITS.hostTakeoverMs + 1;
   const late = await hostIn(hub, 'ABCD', { token: 'fremdertoken-bbbbbbb' });
   assert.deepEqual(late.last(), { t: 'ok', op: 'host' });

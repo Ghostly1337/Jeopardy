@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-11-26.1';
+  const APP_VERSION = '2026-11-30.1';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -527,6 +527,11 @@
   // Anti-Spam: Wer zu früh drückt, wird gesperrt; Reaktionen unter MIN_REACTION_MS gelten als Frühstart.
   const LOCK_MS = 1000;
   const MIN_REACTION_MS = 100;
+  // Zufällige Pause vor dem Öffnen nach „falsch“ / beim Bilder-Rennen
+  const BUZZ_PAUSE_MIN_MS = 1000;
+  const BUZZ_PAUSE_MAX_MS = 3000;
+  // Darunter bekommt der Host einen Hinweis „verdächtig schnell“ (Menschen am Touchscreen: meist 200–350 ms)
+  const SUSPECT_REACTION_MS = 150;
   const isEarly = (reactionMs) => !(reactionMs >= MIN_REACTION_MS);
 
   // Buzzer fälschungssicher: Die Reaktionszeit vom Handy ist nur eine Angabe. Der Host misst selbst,
@@ -1212,7 +1217,7 @@
     TIMER_MS: 15000,
     safeImg, compressImage, renderTurn, renderPodium, confetti, ranking,
     renderIntro, introCellClass,
-    nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner,
+    nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, BUZZ_PAUSE_MIN_MS, BUZZ_PAUSE_MAX_MS, SUSPECT_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner,
     clampTeamSize, teamIsFull, teamColor, cleanName,
     DEFAULT_ICE, parseTurn, iceConfig, encodeTurn, decodeTurn, loadTurn, saveTurn, scoreDelta,
     fmtMs, awards, REACTIONS, showReaction, reactGate, REACT_MAX, REACT_WINDOW_MS, REACT_GAP_MS, REACT_LOCK_MS, BUZZ_WINDOW_MS: 400,

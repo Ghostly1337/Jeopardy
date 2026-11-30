@@ -349,7 +349,9 @@
     if (!best) return;
     const reactions = Object.fromEntries([...pb.entries].map(([id, e]) => [id, e.ms]));
     const buzz = { open: false, winner: best.id, winnerName: best.name, id: pb.id, reactions };
-    mutate(`⚡ ${whoBuzzed(buzz)} buzzert (${J.fmtMs(best.ms)})`, () => {
+    // Schneller als ein Mensch am Handy realistisch drückt: dem Host als Hinweis zeigen
+    const sus = best.ms < J.SUSPECT_REACTION_MS ? ' ⚠️ verdächtig schnell' : '';
+    mutate(`⚡ ${whoBuzzed(buzz)} buzzert (${J.fmtMs(best.ms)})${sus}`, () => {
       cur.buzz = buzz;
       cur.timer = null;
       stat(best.id).buzzWins++;
@@ -363,12 +365,13 @@
     sound('buzz');
   }
 
-  // Nach einer falschen Antwort öffnet der Buzzer erst nach einer zufälligen Pause (0,5–1,5 s),
-  // damit niemand den Zeitpunkt im Rhythmus erraten kann. Die Pause erzeugt keinen Undo-Eintrag.
+  // Nach einer falschen Antwort öffnet der Buzzer erst nach einer zufälligen Pause (1–3 s),
+  // damit niemand den Zeitpunkt erraten oder einen Autoklicker darauf einstellen kann.
+  // Wer in der Pause drückt, ist für die Runde gesperrt (player.js). Die Pause erzeugt keinen Undo-Eintrag.
   function armBuzz() {
     const cur = state.current;
     const fixed = window.JEOP_BUZZ_DELAY_MS;
-    const delay = fixed != null ? fixed : 500 + J.cryptoRandom() * 1000;
+    const delay = fixed != null ? fixed : J.BUZZ_PAUSE_MIN_MS + J.cryptoRandom() * (J.BUZZ_PAUSE_MAX_MS - J.BUZZ_PAUSE_MIN_MS);
     setTimeout(() => {
       if (state.current !== cur || !cur.buzz || !cur.buzz.arming) return;
       cur.buzz = openBuzz();

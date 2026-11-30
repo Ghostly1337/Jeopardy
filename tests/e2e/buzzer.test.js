@@ -5,7 +5,7 @@ const { startEnv, openHost, joinPlayer, scoresOf } = require('./helpers');
 
 let env;
 test.before(async () => {
-  env = await startEnv({ JEOP_TIMER_MS: 2500, JEOP_BUZZ_DELAY_MS: 400, JEOP_BUZZ_WINDOW_MS: 1200, JEOP_PING_MS: 300 });
+  env = await startEnv({ JEOP_TIMER_MS: 2500, JEOP_BUZZ_DELAY_MS: 1000, JEOP_BUZZ_WINDOW_MS: 1200, JEOP_PING_MS: 300 });
 });
 test.after(async () => { await env.stop(); });
 
@@ -60,23 +60,33 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
     assert.equal(await anna.textContent('#buzzInfo'), 'Klauen bringt +50');
   });
 
-  await t.test('Wer vorher hämmert, verliert gegen ruhiges Drücken', async () => {
+  await t.test('Autoklicker: Wer in der Pause drückt, ist die ganze Runde gesperrt', async () => {
     // Zurück vor die Öffnung: Ben falsch rückgängig und erneut falsch → neue Buzzer-Runde
     await host.click('#undo');
     // Erst abwarten, dass der Buzzer nach dem Rückgängig wieder zu ist – sonst sieht man über das
     // langsamere Relay kurz noch den alten offenen Buzzer und buzzert in eine beendete Runde
     await anna.waitForSelector('#buzzer.wait');
+    await cem.waitForSelector('#buzzer.wait');
+    const box = await cem.locator('#buzzer').boundingBox();
     await host.locator('.jrow').nth(1).locator('.red').click();
-    // Cem hämmert schon während der Pause ununterbrochen auf den Buzzer
+    // Skript-Klicks (Konsole/Erweiterung) zählen gar nicht – auch nicht als Frühstart
     await cem.evaluate(() => {
       window.__spam = setInterval(() => {
         document.getElementById('buzzer').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       }, 60);
     });
+    // Cem drückt echt in der Pause (wie ein Klicker, der auf den Öffnungszeitpunkt zielt) …
+    await cem.waitForSelector('#buzzer[data-arming="1"]');
+    await cem.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // sofort, ohne Playwrights Warten
+    // … und gleich nach dem Öffnen nochmal – zu spät, die Runde ist für ihn gesperrt
+    await cem.waitForSelector('#buzzer.locked:not([data-arming="1"])', { timeout: 5000 });
+    await cem.waitForFunction(() => document.getElementById('buzzInfo').textContent === 'Zu früh gedrückt – diese Runde gesperrt');
+    await cem.click('#buzzer');
     await buzzCalmly(anna, 300);
     await host.waitForFunction(() => document.querySelector('.jrow.buzzed'), null, { timeout: 5000 });
     await cem.evaluate(() => clearInterval(window.__spam));
     assert.equal(await host.textContent('.jrow.buzzed .name'), '⚡ Anna');
+    assert.doesNotMatch(await host.textContent('#buzzStatus'), /Cem/, 'Cems Buzz kam gar nicht an');
     await cem.waitForFunction(() => document.getElementById('buzzInfo').textContent.includes('Anna'));
   });
 

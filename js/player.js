@@ -621,6 +621,10 @@
   let shownAt = 0;     // Zeitpunkt, an dem der Knopf auf DIESEM Gerät erschien
   let lockedUntil = 0; // Frühstart-Sperre (performance.now())
   let lockTimer = null;
+  // Gegen Autoklicker: Wer in der Pause kurz vor dem Öffnen drückt, ist für diese ganze Buzzer-Runde raus.
+  // (Ein Klicker, der auf den Öffnungszeitpunkt programmiert ist, trifft die zufällige Pause fast nie genau.)
+  let earlyArmed = false;  // in der Pause vor dem Öffnen gedrückt
+  let bannedId = null;     // Buzzer-Runde, in der dieses Gerät nicht mehr buzzern darf
 
   function renderBuzz() {
     const cur = last && last.current;
@@ -631,6 +635,7 @@
     const judged = cur.judged || {};
     const isPlayer = !!myPlayer();
     if (!buzz.open) pressed = false;
+    if (!buzz.open && !buzz.arming) earlyArmed = false; // Pause abgebrochen (z. B. Rückgängig)
 
     const solved = Object.values(judged).includes('right');
     // Wer bei dieser Frage noch antworten darf, sieht den Buzzer die ganze Zeit –
@@ -643,15 +648,18 @@
       shownId = buzz.id;
       shownAt = performance.now();
       pressed = false;
+      if (earlyArmed) { bannedId = buzz.id; earlyArmed = false; }
     }
     // Wer gebuzzert hat (bzw. dessen Team), ist dran: Knopf grün und ohne Funktion –
     // sonst würde Weiterdrücken als Frühstart zählen
     const myTurn = eligible && !!buzz.winner && buzz.winner === me && !judged[buzz.winner];
     if (myTurn) lockedUntil = 0;
-    const locked = performance.now() < lockedUntil;
+    const banned = canBuzz && bannedId === buzz.id;
+    const locked = banned || performance.now() < lockedUntil;
     buzzer.hidden = !eligible;
     buzzer.disabled = pressed || myTurn;
     buzzer.className = 'buzzer ' + (myTurn ? 'mine' : locked ? 'locked' : canBuzz ? 'live' : 'wait');
+    buzzer.dataset.arming = buzz.arming ? '1' : ''; // Pause vor dem Öffnen (für Tests)
     buzzer.textContent = myTurn ? 'Dran!' : pressed ? '…' : locked ? 'Zu früh!' : canBuzz ? 'BUZZ' : 'Noch nicht';
 
     let text = '';
@@ -674,6 +682,8 @@
       text = cur.jokers.pass.to === me
         ? `👉 ${pn(cur.jokers.pass.from)} gibt an dich weiter – du bist dran!`
         : `👉 ${pn(cur.jokers.pass.from)} gibt weiter an ${pn(cur.jokers.pass.to)}`;
+    } else if (banned) {
+      text = 'Zu früh gedrückt – diese Runde gesperrt';
     } else if (locked) {
       text = 'Zu früh gedrückt – kurz gesperrt';
     } else if (canBuzz && Object.values(judged).includes('wrong')) {
@@ -702,6 +712,9 @@
     const b = $('buzzer');
     if (b.hidden || b.disabled || pressed || !conn || !conn.open) return;
     const now = performance.now();
+    const cb = (last && last.current && last.current.buzz) || {};
+    if (cb.arming) earlyArmed = true; // in der zufälligen Pause gedrückt → nächste Runde gesperrt
+    if (cb.open && cb.id === bannedId) return lockBuzzer();
     if (!b.classList.contains('live') || now < lockedUntil) return lockBuzzer();
     const reaction = now - shownAt;
     if (J.isEarly(reaction)) return lockBuzzer(); // schneller als menschlich möglich = vorher gehämmert
@@ -711,9 +724,10 @@
     renderBuzz();
   }
   // pointerdown statt click: reagiert sofort beim Antippen
-  $('buzzer').addEventListener('pointerdown', (e) => { e.preventDefault(); pressBuzz(); });
+  // Nur echte Eingaben zählen: Skript-Klicks (Konsole, Browser-Erweiterung) haben isTrusted = false
+  $('buzzer').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.isTrusted) pressBuzz(); });
   document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); if (!e.repeat) pressBuzz(); }
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); if (!e.repeat && e.isTrusted) pressBuzz(); }
   });
 
   // ---------- Live-Reaktionen ----------

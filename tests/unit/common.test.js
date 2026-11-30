@@ -159,6 +159,9 @@ test('Frühstart: unter 100 ms zählt nicht', () => {
   assert.equal(J.isEarly(100), false);
   assert.equal(J.isEarly(NaN), true);
   assert.equal(J.LOCK_MS, 1000);
+  // Pause vor dem Öffnen: lang und zufällig genug, dass ein Autoklicker den Zeitpunkt nicht trifft
+  assert.ok(J.BUZZ_PAUSE_MIN_MS >= 1000 && J.BUZZ_PAUSE_MAX_MS - J.BUZZ_PAUSE_MIN_MS >= 1500);
+  assert.ok(J.SUSPECT_REACTION_MS > J.MIN_REACTION_MS);
 });
 
 test('Buzzer: schnellste gültige Reaktion gewinnt, Frühstarts werden ignoriert', () => {

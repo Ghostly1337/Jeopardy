@@ -44,11 +44,16 @@ test('Host belegt Raum, fremder Token wird abgewiesen, gleicher Token darf neu a
   assert.equal((await call('host', { room: 'abc123', token: HOST })).status, 200, 'Reload des Hosts');
 });
 
-test('Verwaister Raum kann nach einer Minute übernommen werden', async () => {
+test('Host offline: niemand kann den Raum kapern, erst nach Ablauf (2 Tage) ist er frei', async () => {
   let t = 0;
   const call = client(memoryStore({ now: () => t }));
   await call('host', { room: 'ABC123', token: HOST });
-  t = 61_000;
+  for (const after of [61_000, 10 * 60_000, 6 * 3600_000, 47 * 3600_000]) {
+    t = after;
+    assert.equal((await call('host', { room: 'ABC123', token: 'other-token-xxxxx' })).status, 409, `nach ${after / 1000} s`);
+  }
+  assert.equal((await call('host', { room: 'ABC123', token: HOST })).status, 200, 'der echte Host kommt jederzeit zurück');
+  t += 2 * 24 * 3600_000 + 1000;
   assert.equal((await call('host', { room: 'ABC123', token: 'other-token-xxxxx' })).status, 200);
 });
 

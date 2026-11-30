@@ -31,6 +31,7 @@ Board 2 (200–1000) ist insgesamt schwerer als Board 1.
 
 ### Form
 - Hinweis (`q`) und Antwort (`a`) kurz; zulässige Varianten und Fallen in die **Host-Notiz** (`note`) – die sehen Spieler nie.
+- **Jede Notiz beginnt mit der Lösung** (Wunsch des Nutzers): `Lösung: …`, danach ` · ` und Varianten/Fallen/Quelle. Bei Multiple Choice die richtige Option, bei Reihenfolge die richtige Folge mit „→“, bei Schätzfragen die Zahl. Gilt auch für normale Fragen.
 - Fakten mit Quellen belegen; keine Songtexte abschreiben (Urheberrecht) – bei „Vervollständige den Songtext“ nur Song und Stelle nennen.
 - Spielergruppe: Anfang 20, Gaming/Anime/Popkultur/Musik, deutschsprachig.
 

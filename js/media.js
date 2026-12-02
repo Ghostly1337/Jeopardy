@@ -114,13 +114,21 @@
     const $ = opts.$;
     H = { ...opts, key: null, src: null, kind: null, playing: false, n: 0, el: $('hostMedia') };
     H.el.playsInline = true;
-    $('mediaPlay').addEventListener('click', () => { H.playing = !H.playing; applyLocal(); sync(); });
+    $('mediaPlay').addEventListener('click', () => {
+      H.playing = !H.playing;
+      H.byBuzz = false;
+      applyLocal();
+      sync();
+      if (H.playing && opts.onPlay) opts.onPlay();
+    });
     $('mediaRestart').addEventListener('click', () => {
       H.playing = true;
+      H.byBuzz = false;
       H.n++;
       H.el.currentTime = 0;
       applyLocal();
       sync();
+      if (opts.onPlay) opts.onPlay();
     });
     $('mediaMute').addEventListener('click', () => { H.el.muted = !H.el.muted; label(); });
     H.el.addEventListener('ended', () => { H.playing = false; label(); sync(); });
@@ -159,8 +167,26 @@
     H.src = src || null;
     H.kind = src ? J.mediaTypeOf(clue) : null;
     H.playing = false;
+    H.byBuzz = false;
     H.n = 0;
     if (src) { load(H.el, src, H.kind); label(); } else { H.el.pause(); H.el.removeAttribute('src'); }
+    sync();
+  }
+
+  // Buzzer-Rennen: Wer buzzert, hält den Clip bei allen an (geantwortet wird mit dem, was gerade zu
+  // sehen/hören ist). Öffnet der Buzzer nach „falsch“ wieder, läuft er an derselben Stelle weiter.
+  function pauseForBuzz() {
+    if (!H || !H.key || !H.playing) return;
+    H.playing = false;
+    H.byBuzz = true;
+    applyLocal();
+    sync();
+  }
+  function resumeAfterBuzz() {
+    if (!H || !H.key || !H.byBuzz) return;
+    H.byBuzz = false;
+    H.playing = true;
+    applyLocal();
     sync();
   }
 
@@ -216,5 +242,5 @@
     else { P.el.pause(); P.$('mediaTap').hidden = true; }
   }
 
-  window.JMedia = { editorControls, host, hostClue, hostJoined, playerInit, playerMessage };
+  window.JMedia = { editorControls, host, hostClue, hostJoined, pauseForBuzz, resumeAfterBuzz, playerInit, playerMessage };
 })();

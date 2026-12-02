@@ -118,10 +118,14 @@
     const race = J.pixelLevel(set.rounds[r].categories[cat].clues[row], { revealed: false }) != null && state.players.length > 0;
     const clue = set.rounds[r].categories[cat].clues[row];
     const kind = J.CLUE_KINDS.includes(clue.kind) ? clue.kind : 'normal';
+    // Fragen mit Clip sind ebenfalls ein Buzzer-Rennen – der Buzzer öffnet aber erst, wenn der Host
+    // den Clip startet (sonst könnte man einfach abwarten, bis alles zu sehen/hören ist)
+    const mediaRace = !race && kind === 'normal' && !!J.safeMedia(clue.media) && state.players.length > 0;
     mutate(`Frage ${J.pointsFor(r, row)} „${set.rounds[r].categories[cat].name}“ geöffnet`, () => {
       state.current = {
         round: r, cat, row, revealed: false, judged: {}, kind,
         buzz: race ? { open: false, winner: null, arming: true } : closedBuzz(), timer: null,
+        ...(mediaRace ? { mediaRace: true } : {}),
       };
       // Schätzfrage / Reihenfolge: alle geben am Handy ab, du löst auf
       if (kind === 'estimate') state.current.est = { guesses: {} };
@@ -349,6 +353,7 @@
     if (!best) return;
     const reactions = Object.fromEntries([...pb.entries].map(([id, e]) => [id, e.ms]));
     const buzz = { open: false, winner: best.id, winnerName: best.name, id: pb.id, reactions };
+    if (window.JMedia) JMedia.pauseForBuzz(); // Clip hält bei allen an
     // Schneller als ein Mensch am Handy realistisch drückt: dem Host als Hinweis zeigen
     const sus = best.ms < J.SUSPECT_REACTION_MS ? ' ⚠️ verdächtig schnell' : '';
     mutate(`⚡ ${whoBuzzed(buzz)} buzzert (${J.fmtMs(best.ms)})${sus}`, () => {
@@ -377,7 +382,19 @@
       cur.buzz = openBuzz();
       commit();
       sound('buzzopen');
+      if (window.JMedia) JMedia.resumeAfterBuzz(); // nach „falsch“ läuft der Clip weiter
     }, delay);
+  }
+
+  // Clip-Frage: Sobald der Host den Clip startet, öffnet der Buzzer (nach der zufälligen Pause) für alle
+  function mediaStarted() {
+    const cur = state.current;
+    if (!cur || !cur.mediaRace || !cur.buzz || cur.buzz.open || cur.buzz.arming || cur.buzz.winner) return;
+    const judged = cur.judged || {};
+    if (Object.values(judged).includes('right') || !unjudged().length) return;
+    cur.buzz = { open: false, winner: null, arming: true };
+    commit(); // bewusst ohne Undo-Eintrag
+    armBuzz();
   }
 
   // ---------- Timer ----------
@@ -473,6 +490,8 @@
       status.textContent = '';
     } else if (buzz.arming) {
       status.textContent = '🔔 Buzzer öffnet gleich …';
+    } else if (cur.mediaRace && !buzz.winner && !Object.keys(judged).length) {
+      status.textContent = '▶ Starte den Clip – dann öffnet der Buzzer für alle';
     } else if (buzz.open) {
       status.textContent = stolen
         ? `🔔 Buzzer offen – wer zuerst drückt, darf klauen (+${gain} bei richtig)`
@@ -943,7 +962,7 @@
   });
 
   const conns = new Set();
-  if (window.JMedia) JMedia.host({ $, conns: () => conns });
+  if (window.JMedia) JMedia.host({ $, conns: () => conns, onPlay: () => mediaStarted() });
   let peer;
 
   function setStatus(text, ok) {

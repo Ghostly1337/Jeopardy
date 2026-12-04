@@ -25,6 +25,10 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
     assert.ok(await host.isVisible('#finishBtn'));
     await host.click('#settings > summary');
     assert.ok(await host.isVisible('#themes'));
+    // Doppelklick auf die Überschrift markiert keinen Text (sonst erscheint das Markier-Menü des Browsers)
+    assert.equal(await host.$eval('#settings > summary', (e) => getComputedStyle(e).userSelect), 'none');
+    await host.dblclick('#settings > summary');
+    assert.equal(await host.evaluate(() => String(getSelection())), '');
     assert.equal(await host.getAttribute('#soundToggle', 'aria-pressed'), 'true');
     await host.click('#soundToggle');
     assert.equal(await host.getAttribute('#soundToggle', 'aria-pressed'), 'false');

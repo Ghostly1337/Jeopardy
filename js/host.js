@@ -54,6 +54,19 @@
   }
 
   // ---------- Rendering ----------
+  // Raumcode-Karte: QR-Code und Link braucht man nur beim Beitreten. Läuft das Spiel, klappt sie
+  // auf eine Zeile zusammen; „QR-Code zeigen“ holt sie zurück (z. B. für Nachzügler).
+  let roomOpen = false;
+  function renderRoom() {
+    const started = gameStarted();
+    if (!started) roomOpen = false;
+    $('room').classList.toggle('compact', started && !roomOpen);
+    $('roomToggle').hidden = !started;
+    $('roomToggle').textContent = roomOpen ? 'QR-Code ausblenden' : 'QR-Code zeigen';
+    $('roomToggle').setAttribute('aria-expanded', String(roomOpen));
+  }
+  $('roomToggle').addEventListener('click', () => { roomOpen = !roomOpen; renderRoom(); });
+
   function render() {
     if (typeof renderReactToggle === 'function') renderReactToggle();
     if (typeof renderShare === 'function') renderShare();
@@ -63,6 +76,7 @@
     renderLog();
     renderFinish();
     renderModeUI();
+    renderRoom();
     // Gleiche Daten wie bei den Spielern (inkl. Kategoriename) – sonst bleibt der Titel leer
     J.renderIntro($('intro'), J.publicState(set, state).intro,
       state.round, Array.from({ length: J.ROWS }, (_, row) => J.pointsFor(state.round, row)));
@@ -697,6 +711,8 @@
   });
   function renderSoundToggle() {
     $('soundToggle').textContent = J.soundOn() ? '🔊 Sounds an' : '🔇 Sounds aus';
+    $('soundToggle').classList.toggle('on', J.soundOn());
+    $('soundToggle').setAttribute('aria-pressed', String(J.soundOn()));
   }
   // Einstellung „Punkte für Richtige, die nicht am Zug sind“ – nach Spielbeginn gesperrt
   function renderShare() {
@@ -718,6 +734,8 @@
   function renderReactToggle() {
     if (!$('reactToggle')) return;
     $('reactToggle').textContent = state.reactionsOff ? '🚫 Emojis aus' : '😀 Emojis an';
+    $('reactToggle').classList.toggle('on', !state.reactionsOff);
+    $('reactToggle').setAttribute('aria-pressed', String(!state.reactionsOff));
   }
   $('reactToggle').addEventListener('click', () => {
     state.reactionsOff = !state.reactionsOff;

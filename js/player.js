@@ -58,7 +58,7 @@
       }
     }
     board.innerHTML = html;
-    J.renderScores($('scores'), s.players, s.turn);
+    J.renderScores($('scores'), s.players, s.turn, me);
     J.renderTurn($('turnBanner'), s.players, s.turn);
 
     const cur = s.current;
@@ -84,7 +84,7 @@
       img.classList.toggle('zoomed', !!cur.pixel && cur.pixel.mode === 'zoom');
       // Bei Schätzfrage und Reihenfolge zeigt die Ergebnisliste die Lösung
       $('a').textContent = J.isSpecialKind(cur.kind) ? '' : cur.a || '';
-      J.renderScores($('overlayScores'), s.players, s.turn);
+      J.renderScores($('overlayScores'), s.players, s.turn, me);
       judgeEffects(ov, opened ? {} : prevJudged, cur.judged || {});
       buzzShow(cur, clueKey, s);
       jokerShow(cur, clueKey, s, opened);

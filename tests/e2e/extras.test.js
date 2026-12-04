@@ -179,18 +179,19 @@ test('Handy-Layout', async (t) => {
           reactVisible: [...document.querySelectorAll('.react-btn')].filter((b) => b.offsetParent).length,
           overflowY: document.documentElement.scrollHeight - window.innerHeight,
           scoresBottom: document.getElementById('scores').getBoundingClientRect().bottom,
-          catHeight: cats[0].getBoundingClientRect().height,
-          valHeight: vals[0].getBoundingClientRect().height,
+          catWidth: cats[0].getBoundingClientRect().width,
+          valWidth: vals[0].getBoundingClientRect().width,
         };
       });
       assert.ok(m.overflowX <= 0, 'kein seitliches Scrollen: ' + m.overflowX);
       assert.ok(m.valsFit, 'Punktwerte passen in die Kacheln');
       assert.ok(m.catsFit, 'Kategorienamen passen in die Kacheln');
-      assert.ok(m.minCatFont >= 8, 'Kategorie-Schrift lesbar: ' + m.minCatFont);
+      assert.ok(m.minCatFont >= 12, 'Kategorie-Schrift lesbar: ' + m.minCatFont);
       assert.equal(m.reactVisible, 1, 'Emoji-Leiste ist eingeklappt');
       assert.ok(m.overflowY <= 0, 'kein Scrollen nach unten nötig: ' + m.overflowY);
       assert.ok(m.scoresBottom <= vp.height, 'Punkte ohne Scrollen sichtbar: ' + m.scoresBottom);
-      assert.ok(m.catHeight < m.valHeight, `Kategorie-Zeile niedriger als Punktefelder (${m.catHeight} / ${m.valHeight})`);
+      // Tafel liegt am Handy quer: der Kategoriename hat deutlich mehr Platz als ein Punktefeld
+      assert.ok(m.catWidth > m.valWidth * 1.8, `Kategorie breiter als Punktefelder (${m.catWidth} / ${m.valWidth})`);
       await shot(p, `handy-board-${vp.width}`);
       await p.click('.react-toggle');
       assert.equal(await p.evaluate(() => [...document.querySelectorAll('.react-btn')].filter((b) => b.offsetParent).length), 6);

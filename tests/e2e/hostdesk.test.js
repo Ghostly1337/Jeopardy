@@ -16,6 +16,9 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
   await host.waitForFunction(() => document.getElementById('peerStatus')?.textContent === 'online');
   for (const n of ['Anna', 'Ben', 'Alexander', 'Dora']) { await host.fill('#newName', n); await host.click('#addForm button'); }
 
+  const code = await host.textContent('#code');
+  let anna;
+
   await t.test('Einstellungen sind zu, Siegerehrung bleibt erreichbar', async () => {
     assert.ok(await host.isHidden('#themes'));
     assert.ok(await host.isHidden('#resetGame'));
@@ -40,6 +43,10 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
     const row = host.locator('.prow').nth(1); // Ben
     assert.ok(await row.locator('.pmenu').isHidden());
     await row.locator('.pmore').click();
+    // Baut sich die Liste neu auf (z. B. weil sich ein Gerät verbindet), bleibt das Menü offen
+    anna = await joinPlayer(env, code, { pick: 'Anna' });
+    await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 1);
+    assert.ok(await host.locator('.prow').nth(1).locator('.pmenu').isVisible(), 'Menü bleibt beim Neuaufbau offen');
     await row.locator('.turn-btn:text-is("🎯 Am Zug setzen")').click();
     await host.waitForSelector('.prow.has-turn .pname:text-is("Ben")');
     assert.ok(await host.locator('.prow').nth(1).locator('.pmenu').isHidden(), 'Menü schließt nach der Aktion');
@@ -54,8 +61,6 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
     await host.waitForFunction(() => !document.querySelector('.prow.has-turn'));
   });
 
-  const code = await host.textContent('#code');
-  const anna = await joinPlayer(env, code, { pick: 'Anna' });
   const ben = await joinPlayer(env, code, { pick: 'Ben' });
   await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 2);
 

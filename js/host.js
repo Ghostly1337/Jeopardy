@@ -603,7 +603,11 @@
     });
   }
 
+  // Offenes Menü merken: Die Liste baut sich öfter neu auf (z. B. wenn sich ein Gerät verbindet) –
+  // dabei darf das Menü nicht unter dem Mauszeiger zuklappen.
+  let openMenuPid = null;
   function closePlayerMenus() {
+    openMenuPid = null;
     document.querySelectorAll('.pmenu').forEach((m) => { m.hidden = true; });
     document.querySelectorAll('.pmore').forEach((b) => b.setAttribute('aria-expanded', 'false'));
   }
@@ -696,13 +700,17 @@
       more.setAttribute('aria-expanded', 'false');
       const menu = document.createElement('div');
       menu.className = 'pmenu';
-      menu.hidden = true;
+      menu.hidden = openMenuPid !== p.id;
+      more.setAttribute('aria-expanded', String(!menu.hidden));
       menu.append(turnBtn, del);
+      // Klick auf einen Menüpunkt schließt das Menü (vor der Aktion, die neu zeichnet)
+      menu.addEventListener('click', () => { openMenuPid = null; }, true);
       more.addEventListener('click', (e) => {
         e.stopPropagation();
         const open = menu.hidden;
         closePlayerMenus();
         menu.hidden = !open;
+        openMenuPid = open ? p.id : null;
         more.setAttribute('aria-expanded', String(open));
       });
       btns.append(plus, minus, more, menu);

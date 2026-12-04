@@ -1594,13 +1594,21 @@ body.tv .buzz-area, body.tv .react-bar { display: none !important; }
 .room.compact .code { font-size: 22px; }
 .room .label, .panel h3 { text-transform: none; letter-spacing: 0; font-size: 13px; }
 .panel h3 { color: var(--text); font-size: 15px; }
-/* Punkteliste: Name bekommt die ganze Zeile, Knöpfe darunter; Entfernen steht abseits */
-.prow { grid-template-columns: minmax(0, 1fr) 84px; gap: 6px 8px; padding: 10px 0; }
+/* Punkteliste: eine Zeile pro Spieler – Name, Punkte, ±100; Seltenes steckt im „⋯“-Menü */
+.prow { grid-template-columns: minmax(0, 1fr) 76px auto; gap: 8px; padding: 9px 0; }
 .prow .pname { font-size: 16px; }
-.prow .pbtns { grid-column: 1 / -1; }
-.prow .pbtns button { padding: 7px 12px; }
-.prow .pbtns button.ghost { margin-left: auto; }
+.prow.has-turn .pname::after { content: " 🎯"; }
+.prow .pbtns { position: relative; }
+.prow .pbtns button { padding: 7px 9px; }
+.prow .pmore { padding: 7px 8px; font-weight: 800; }
+.pmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.pmenu[hidden] { display: none; }
+.prow .pbtns .pmenu-item { justify-content: flex-start; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 8px; filter: none; opacity: 1; box-shadow: none; }
+.prow .pbtns .pmenu-item:hover { background: var(--surface-2); }
+.prow .pbtns .danger-item { color: var(--red); }
 .prow .pmembers { grid-column: 1 / -1; }
+@media (max-width: 600px) { .prow { grid-template-columns: minmax(0, 1fr) 70px auto; } .prow .pbtns { grid-column: auto; } }
 /* Einstellungen: eingeklappt, damit im Spiel nur Punkte und Verlauf zu sehen sind */
 .settings > summary { cursor: pointer; font-weight: 700; font-size: 15px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
 .settings > summary::-webkit-details-marker { display: none; }

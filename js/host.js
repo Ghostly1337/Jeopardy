@@ -603,6 +603,13 @@
     });
   }
 
+  function closePlayerMenus() {
+    document.querySelectorAll('.pmenu').forEach((m) => { m.hidden = true; });
+    document.querySelectorAll('.pmore').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  }
+  document.addEventListener('click', closePlayerMenus);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePlayerMenus(); });
+
   function renderPlayers() {
     const box = $('players');
     // Tippt der Host gerade eine Punktzahl, darf ein Neuaufbau (z. B. weil sich ein Spieler
@@ -618,6 +625,7 @@
       const name = document.createElement('span');
       name.className = 'pname';
       name.textContent = p.name;
+      name.title = p.name; // sehr lange Namen werden gekürzt – per Tooltip ganz lesbar
       if (linkedPlayers().has(p.id)) {
         const dev = document.createElement('span');
         dev.className = 'device';
@@ -660,9 +668,8 @@
       minus.textContent = '−100';
       minus.addEventListener('click', () => mutate(`${p.name} −100 (manuell)`, () => { p.score -= 100; }));
       const del = document.createElement('button');
-      del.className = 'small ghost';
-      del.textContent = '✕';
-      del.title = isTeam() ? 'Team entfernen' : 'Spieler entfernen';
+      del.className = 'pmenu-item danger-item';
+      del.textContent = isTeam() ? '✕ Team entfernen' : '✕ Spieler entfernen';
       del.addEventListener('click', () => {
         if (confirm(`${p.name} entfernen?`)) {
           mutate(`${p.name} entfernt`, () => {
@@ -673,13 +680,33 @@
       });
       const turnBtn = document.createElement('button');
       const hasTurn = state.turn === p.id;
-      turnBtn.className = 'small turn-btn' + (hasTurn ? ' on' : '');
-      turnBtn.textContent = '🎯';
-      turnBtn.title = hasTurn ? 'Ist am Zug (klicken zum Aufheben)' : 'Ist am Zug setzen';
+      turnBtn.className = 'pmenu-item turn-btn' + (hasTurn ? ' on' : '');
+      turnBtn.textContent = hasTurn ? '🎯 Nicht mehr am Zug' : '🎯 Am Zug setzen';
       turnBtn.addEventListener('click', () =>
         mutate(hasTurn ? 'Niemand am Zug' : `${p.name} ist am Zug`, () => { state.turn = hasTurn ? null : p.id; })
       );
-      btns.append(turnBtn, plus, minus, del);
+      // Selten gebraucht (am Zug setzen, entfernen) → kleines Menü; so bleibt die Zeile kurz
+      // und „Entfernen“ liegt nicht neben „−100“
+      const more = document.createElement('button');
+      more.className = 'small ghost pmore';
+      more.textContent = '⋯';
+      more.title = 'Mehr';
+      more.setAttribute('aria-label', `Mehr zu ${p.name}`);
+      more.setAttribute('aria-haspopup', 'true');
+      more.setAttribute('aria-expanded', 'false');
+      const menu = document.createElement('div');
+      menu.className = 'pmenu';
+      menu.hidden = true;
+      menu.append(turnBtn, del);
+      more.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = menu.hidden;
+        closePlayerMenus();
+        menu.hidden = !open;
+        more.setAttribute('aria-expanded', String(open));
+      });
+      btns.append(plus, minus, more, menu);
+      if (hasTurn) row.classList.add('has-turn');
       row.append(name, score, btns);
       if (isTeam()) {
         const names = teamMembers().get(p.id) || [];

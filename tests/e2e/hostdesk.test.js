@@ -14,7 +14,7 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
   await host.evaluate(() => localStorage.clear());
   await host.reload();
   await host.waitForFunction(() => document.getElementById('peerStatus')?.textContent === 'online');
-  for (const n of ['Anna', 'Ben', 'Maximilian-Alexander']) { await host.fill('#newName', n); await host.click('#addForm button'); }
+  for (const n of ['Anna', 'Ben', 'Alexander', 'Dora']) { await host.fill('#newName', n); await host.click('#addForm button'); }
 
   await t.test('Einstellungen sind zu, Siegerehrung bleibt erreichbar', async () => {
     assert.ok(await host.isHidden('#themes'));
@@ -31,9 +31,27 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
     assert.ok(await host.isHidden('#themes'));
   });
 
-  await t.test('Lange Namen sind in der Punkteliste ganz lesbar', async () => {
+  await t.test('Namen sind in der Punkteliste ganz lesbar', async () => {
     const cut = await host.locator('.prow .pname').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
     assert.deepEqual(cut, []);
+  });
+
+  await t.test('„⋯“-Menü: am Zug setzen und Spieler entfernen', async () => {
+    const row = host.locator('.prow').nth(1); // Ben
+    assert.ok(await row.locator('.pmenu').isHidden());
+    await row.locator('.pmore').click();
+    await row.locator('.turn-btn:text-is("🎯 Am Zug setzen")').click();
+    await host.waitForSelector('.prow.has-turn .pname:text-is("Ben")');
+    assert.ok(await host.locator('.prow').nth(1).locator('.pmenu').isHidden(), 'Menü schließt nach der Aktion');
+    await host.locator('.prow').nth(2).locator('.pmore').click();
+    await host.keyboard.press('Escape');
+    assert.ok(await host.locator('.prow').nth(2).locator('.pmenu').isHidden(), 'Esc schließt');
+    await host.locator('.prow').nth(3).locator('.pmore').click();
+    await host.locator('.prow').nth(3).locator('.danger-item:text-is("✕ Spieler entfernen")').click(); // Rückfrage wird im Test bestätigt
+    await host.waitForFunction(() => document.querySelectorAll('.prow').length === 3);
+    await host.locator('.prow').nth(1).locator('.pmore').click();
+    await host.locator('.prow').nth(1).locator('.turn-btn').click(); // wieder niemand am Zug
+    await host.waitForFunction(() => !document.querySelector('.prow.has-turn'));
   });
 
   const code = await host.textContent('#code');

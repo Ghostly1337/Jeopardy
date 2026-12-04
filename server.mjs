@@ -1,6 +1,6 @@
-// Eigener Server (z. B. Netcup + Coolify) statt Vercel: liefert die Seite aus, prüft das
-// Passwort wie die Vercel-Middleware, stellt /api/login, /api/sets und /api/relay bereit
-// und dazu das schnelle WebSocket-Relay unter /api/ws (lib/ws-hub.mjs).
+// Der Server (z. B. Netcup + Coolify): liefert die Seite aus, prüft das Passwort (middleware.js),
+// stellt /api/login, /api/sets und /api/ping bereit und dazu das WebSocket-Relay unter /api/ws
+// (lib/ws-hub.mjs), über das Host und Spieler verbunden sind.
 //
 // Umgebungsvariablen:
 //   JEOPARDY_PASSWORD        Seitenpasswort (Pflicht)
@@ -18,19 +18,17 @@ import { WebSocketServer } from 'ws';
 import { gate } from './middleware.js';
 import { handleLogin } from './lib/login-core.mjs';
 import { handleSets, pgSetStore, LIMITS as SET_LIMITS } from './lib/sets-core.mjs';
-import { handleRelay } from './lib/relay-core.mjs';
-import { memoryStore } from './lib/relay-stores.mjs';
 import { memoryThrottle, pgThrottle } from './lib/throttle.mjs';
 import { createHub, WS_LIMITS } from './lib/ws-hub.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 // Strengere CSP zunächst nur im Test-Modus (Report-Only): Verstöße werden gemeldet, nicht blockiert.
-// Ausnahmen: Fragen laden Bilder/Audio/Video von https-Links oder als data:/blob:; PeerJS für den
-// WebRTC-Modus; Inline-Styles für Teamfarben/Animationen. Skripte nur von der eigenen Seite.
+// Ausnahmen: Fragen laden Bilder/Audio/Video von https-Links oder als data:/blob:;
+// Inline-Styles für Teamfarben/Animationen. Skripte und Verbindungen nur zur eigenen Seite.
 export const CSP_STRICT = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
   "img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self'; " +
-  "connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; base-uri 'none'; " +
+  "connect-src 'self'; object-src 'none'; base-uri 'none'; " +
   "form-action 'self'; frame-ancestors 'none'";
 export const CSP_REPORT_PATH = '/api/csp-report';
 
@@ -169,7 +167,6 @@ export async function startServer({
   }
   const throttle = db ? pgThrottle(db) : memoryThrottle();
   const setStore = db ? pgSetStore(db) : null;
-  const relayStore = memoryStore(); // HTTP-Relay nur als Notlösung; WebSocket ist der Normalfall
   const hub = createHub({ gamePassword, hostPassword, throttle });
 
   const server = http.createServer(async (req, res) => {
@@ -177,7 +174,7 @@ export async function startServer({
       const url = new URL(req.url, 'http://localhost');
       const headers = requestHeaders(req, trustProxy);
       const isPost = req.method === 'POST';
-      // Passwort-Sperre und erlaubte Pfade – derselbe Code wie auf Vercel (middleware.js)
+      // Passwort-Sperre und erlaubte Pfade (middleware.js)
       const blocked = await gate(new Request(new URL(req.url, 'http://localhost'), { method: req.method, headers }), password);
       if (blocked) return sendResponse(res, blocked);
 
@@ -193,12 +190,8 @@ export async function startServer({
         const r = await handleSets({ method: req.method, query: url.searchParams, headers, rawBody: raw }, setStore, hostPassword, throttle);
         return json(res, r.status, r.json, r.headers);
       }
-      if (url.pathname === '/api/relay') {
-        const raw = isPost ? (await readBody(req, 3_100_000)).toString('utf8') : '';
-        const r = await handleRelay({ method: req.method, query: url.searchParams, headers, rawBody: raw }, relayStore,
-          { gamePassword, hostPassword, throttle, ws: true });
-        return json(res, r.status, r.json, r.headers);
-      }
+      // Die Seite fragt beim Start: Gibt es das WebSocket-Relay, und braucht das Host-Pult ein Passwort?
+      if (url.pathname === '/api/ping') return json(res, 200, { ok: true, ws: true, hostGate: !!gamePassword });
       if (url.pathname === CSP_REPORT_PATH) {
         if (!isPost) return json(res, 405, { error: 'method not allowed' });
         const raw = await readBody(req, 16_000);

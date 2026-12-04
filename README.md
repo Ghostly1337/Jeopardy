@@ -52,63 +52,42 @@ Browser-Jeopardy mit zwei Runden (je 6 Kategorien × 5 Felder; Runde 1: 100–50
 - Grüner Punkt im Punkte-Panel = Gerät verbunden; Klick darauf trennt es.
 - **Farbschema** (Graphit, Hell, Nacht, Wald, Klassisch) gilt sofort bei allen.
 
-Spielstand und Fragen liegen im `localStorage` deines Browsers. Ein Reload verliert nichts, Spieler verbinden sich automatisch neu. Das Host-Pult prüft regelmäßig, ob es für neue Spieler erreichbar ist, und meldet sich sonst neu an (wichtig, wenn du am Handy hostest und kurz die App wechselst).
+Spielstand und Fragen liegen im `localStorage` deines Browsers. Ein Reload verliert nichts, Spieler verbinden sich automatisch neu. Bricht die Verbindung kurz ab (Funkloch, App-Wechsel am Handy), baut sie sich von selbst wieder auf.
 
 ## Technik
-Reines HTML/CSS/JS ohne Build. Live-Sync per WebRTC über [PeerJS](https://peerjs.com/) und dessen kostenlosen öffentlichen Vermittlungsserver. Dein Browser ist die einzige Datenquelle; die Spieler bekommen nur einen gefilterten Stand ohne Antworten.
+Reines HTML/CSS/JS ohne Build, ausgeliefert von einem kleinen Node-Server (`server.mjs`). Dein Browser ist die einzige Datenquelle; die Spieler bekommen nur einen gefilterten Stand ohne Antworten.
 
-Einschränkung: In stark abgeschotteten Netzen (z. B. alle im selben Uni-WLAN) kommt keine direkte WebRTC-Verbindung zustande. Dafür gibt es zwei Lösungen: den **eigenen Server** (WebSocket-Relay, so läuft das Spiel) oder – nur bei WebRTC, z. B. lokal – die **Verbindungshilfe** (TURN).
+Host und Spieler sind über ein **WebSocket-Relay** verbunden (`/api/ws`, `lib/ws-hub.mjs`): Jedes Gerät hält eine Verbindung zum Server offen, der Nachrichten sofort weiterleitet. Das klappt in jedem Netz, in dem normale Webseiten gehen (auch im Uni-WLAN), weil keine direkte Verbindung zwischen den Geräten nötig ist. Ohne Server läuft das Spiel nicht.
 
-## Eigener Server (Coolify) – schnelles WebSocket-Relay
-`server.mjs` ersetzt Vercel: Passwort-Sperre (derselbe Code wie `middleware.js`), Login, Fragensets und dazu ein **WebSocket-Relay** unter `/api/ws` (`lib/ws-hub.mjs`). Statt Long-Polling bleibt die Verbindung offen; Nachrichten brauchen lokal 1–3 ms statt 70–130 ms (`npm run test:load`, 30 Spieler). Das HTTP-Relay bleibt als Notlösung erreichbar. Die Seite erkennt den eigenen Server selbst (`ping` meldet `ws: true`).
-
+## Server (Coolify)
 - Start: `npm start` (Port 3000) oder das `Dockerfile` (läuft als unprivilegierter Benutzer, nur Laufzeitdateien).
-- Umgebungsvariablen: `JEOPARDY_PASSWORD` (Pflicht), `JEOPARDY_HOST_PASSWORD`, `JEOPARDY_GAME_PASSWORD`, `DATABASE_URL` (Postgres für Fragensets und Passwortsperre; ohne: keine Server-Sets, Sperre im Speicher), `TRUST_PROXY=1` **nur** hinter Coolify/Traefik (sonst zählt die echte Verbindungs-IP, gefälschte `X-Forwarded-For` werden ignoriert).
+- Umgebungsvariablen: `JEOPARDY_PASSWORD` (Pflicht), `JEOPARDY_HOST_PASSWORD`, `JEOPARDY_GAME_PASSWORD`, `DATABASE_URL` (Postgres für Fragensets und Passwortsperre; ohne: Sets nur im Browser, Sperre im Speicher), `TRUST_PROXY=1` **nur** hinter Coolify/Traefik (sonst zählt die echte Verbindungs-IP, gefälschte `X-Forwarded-For` werden ignoriert).
 - Coolify: Application aus GitHub, Build Pack **Dockerfile**, Port 3000, Domain eintragen. Variablen als Runtime-Variablen (keine Build-Variablen nötig).
-- Schutz: WebSocket nur mit gültigem Login-Cookie und nur von der eigenen Seite (Origin-Prüfung); Spieler-Nachrichten max. 32 KB und 600/min, max. 60 Verbindungen pro IP, Spielleiter-Passwort mit Sperre pro IP, Verbindungs-ID nur mit passendem Schlüssel – wie beim HTTP-Relay.
+- **Passwort**: `middleware.js` sperrt die ganze Seite. Die Login-Seite schickt das Passwort an `/api/login`; dort wird es mit Sperre pro IP geprüft (5 Versuche pro Minute, danach 1 Minute gesperrt, jede weitere Sperre doppelt so lang bis 15 Minuten; gespeichert wird nur ein Hash der IP) und ein **signiertes Cookie** gesetzt (30 Tage gültig, verrät nichts über das Passwort). Passwort ändern = alle müssen es neu eingeben.
+- **Spielleiter-Passwort** (optional, `JEOPARDY_GAME_PASSWORD`): Ist es gesetzt, vergibt der Server einen Raum nur mit diesem Passwort (oder dem Host-Passwort). Spieler mit dem Seitenpasswort können dann nicht selbst hosten. Das Host-Pult fragt einmal danach und merkt es sich nur für den Tab. Wer nur das Spielleiter-Passwort kennt, kommt nicht an die gespeicherten Sets.
+- **Fragensets** (`/api/sets`, `lib/sets-core.mjs`): Liegen in der Tabelle `jeop_sets` der Datenbank. Jede Anfrage braucht das Host-Passwort aus `JEOPARDY_HOST_PASSWORD` (Header `x-host-password`). Ohne Datenbank oder Host-Passwort speichert der Editor nur im Browser.
+- **Fairer Buzzer**: Nach dem ersten Buzz sammelt der Host 0,4 s lang weitere ein; es zählt die Reaktionszeit auf dem Gerät, nicht die Leitung.
+- Schutz der Verbindung: WebSocket nur mit gültigem Login-Cookie und nur von der eigenen Seite (Origin-Prüfung); Spieler-Nachrichten max. 32 KB und 600/min, max. 60 Verbindungen pro IP, Spielleiter-Passwort mit Sperre pro IP, Verbindungs-ID nur mit passendem Schlüssel.
 
-## Früher: Hosting auf Vercel (HTTP-Relay)
-Bis November 2026 lief das Spiel auf Vercel. Der Code dafür ist noch da und funktioniert weiter (z. B. als Notlösung); gespielt wird aber auf dem eigenen Server (Abschnitt oben).
-
-Auf Vercel läuft die Verbindung nicht per WebRTC, sondern über ein kleines **HTTP-Relay** (`api/relay.mjs`): Host und Spieler schicken ihre Nachrichten per HTTPS an eine Vercel Function, die sie in einer Postgres-Datenbank (Neon, Region Frankfurt) zwischenlagert und per Long-Polling ausliefert. Das funktioniert in jedem Netz, in dem normale Webseiten gehen. Die Seite erkennt das Relay selbst (`api/relay?op=ping`); lokal (ohne Relay) bleibt es bei WebRTC.
-
-- **Passwort**: `middleware.js` sperrt die ganze Seite. Die Login-Seite schickt das Passwort an `api/login.mjs`; dort wird es mit Sperre pro IP geprüft (5 Versuche pro Minute, danach 1 Minute gesperrt, jede weitere Sperre doppelt so lang bis 15 Minuten; gespeichert wird nur ein Hash der IP) und ein **signiertes Cookie** gesetzt (30 Tage gültig, verrät nichts über das Passwort). Passwort ändern = alle müssen es neu eingeben. Die Middleware hat bewusst **keine Importe** (Vercel kompiliert sie zu CommonJS).
-- **Datenbank**: Neon-Integration im Vercel-Marketplace (`vercel integration add neon`); sie setzt `DATABASE_URL`. Die Tabellen `jeop_rooms`/`jeop_msgs` legt das Relay selbst an. Nachrichten werden nach 10 Minuten gelöscht, Räume nach 2 Tagen ohne Host.
-- **Spielleiter-Passwort** (optional, `JEOPARDY_GAME_PASSWORD`): Ist es gesetzt, vergibt das Relay einen Raum nur mit diesem Passwort (oder dem Host-Passwort). Spieler mit dem Seitenpasswort können dann weder selbst hosten noch einen Raum übernehmen, dessen Host kurz weg ist. Das Host-Pult fragt einmal danach und merkt es sich nur für den Tab. Wer nur das Spielleiter-Passwort kennt, kommt nicht an die gespeicherten Sets.
-- **Fragensets** (`api/sets.mjs`): Liegen in der Tabelle `jeop_sets` derselben Datenbank. Jede Anfrage braucht das Host-Passwort aus `JEOPARDY_HOST_PASSWORD` (Header `x-host-password`). Ist es nicht gesetzt, speichert der Editor nur im Browser.
-- **Fairer Buzzer**: Übers Relay sammelt der Host nach dem ersten Buzz 0,9 s statt 0,4 s, weil HTTP-Nachrichten ungleichmäßiger ankommen. Es zählt weiterhin die Reaktionszeit auf dem Gerät.
-
-Einrichten (einmalig, mit [Vercel CLI](https://vercel.com/docs/cli)):
-
-```bash
-vercel link
-vercel integration add neon --meta region=fra1
-vercel env add JEOPARDY_PASSWORD production
-vercel env add JEOPARDY_HOST_PASSWORD production
-vercel env add JEOPARDY_GAME_PASSWORD production   # optional: nur wer es kennt, darf hosten
-vercel deploy --prod
-```
-
-### Verbindungshilfe (nur WebRTC, z. B. lokal)
-Bleiben Spieler bei „Verbinde mit dem Spiel…“ hängen, blockiert das Netz direkte Verbindungen – typisch, wenn alle im selben Uni-WLAN sind. Die Spielerseite zeigt das nach einigen Sekunden an. Lösung: Im Host-Pult unter **🛜 Verbindungshilfe** einen TURN-Zugang eintragen (z. B. kostenlos von [Metered](https://www.metered.ca/stun-turn): Adressen, Benutzername, Passwort; am besten mit `turns:…:443`, das kommt durch fast jede Firewall). Der Zugang wird nur im Browser des Hosts gespeichert und im `#`-Teil des Beitrittslinks an die Spieler weitergegeben – er landet nicht im Code und nicht auf einem Server. Danach den Link neu verschicken.
+Früher gab es zwei weitere Wege: direkte Verbindungen per WebRTC/PeerJS (GitHub Pages, mit „Verbindungshilfe“ für TURN) und ein HTTP-Relay für Vercel mit Neon-Datenbank. Beides wurde im Dezember 2026 entfernt – gespielt wird nur noch über den Server.
 
 ## Sicherheit
 - **Alles von außen ist Text:** Fragen, Namen, Tipps und alles, was übers Netz kommt, wird vor der Anzeige escaped; Farben, Zahlen und Bild-Adressen werden geprüft (`safeColor`, `safeNum`, `safeImg`). Bilder nur über `https://` oder als Bilddaten (kein SVG, kein `javascript:`).
 - **Content-Security-Policy** auf allen Seiten (als `<meta>` in jeder Seite): nur eigene Skripte, keine Inline-Skripte, keine Plugins. Selbst eine übersehene Lücke könnte so keinen fremden Code ausführen.
-- **Strengere CSP als Header, zunächst im Test-Modus** (`Content-Security-Policy-Report-Only`, gesetzt in `server.mjs`; nicht in `vercel.json`, Vercel ist abgeschaltet). Der Browser blockiert dabei noch nichts, meldet Verstöße aber an `/api/csp-report` → Server-Log (Coolify → Jeopardy → Logs, Zeilen „CSP-Verstoß“). Nach ein paar Tagen ohne Meldungen wird daraus die echte `Content-Security-Policy`. Die Regel:
+- **Strengere CSP als Header, zunächst im Test-Modus** (`Content-Security-Policy-Report-Only`, gesetzt in `server.mjs`). Der Browser blockiert dabei noch nichts, meldet Verstöße aber an `/api/csp-report` → Server-Log (Coolify → Jeopardy → Logs, Zeilen „CSP-Verstoß“). Nach ein paar Tagen ohne Meldungen wird daraus die echte `Content-Security-Policy`. Die Regel:
   - `script-src 'self'`: Skripte nur von der eigenen Seite. Es gibt keine Inline-Skripte und keine `on…=`-Attribute, deshalb ohne Ausnahme.
   - `img-src` / `media-src 'self' https: data: blob:`: Fragen zeigen Bilder, Audio und Video von beliebigen `https://`-Links oder als hochgeladene Datei (`data:`), geprüft durch `safeImg`/`safeMedia`.
-  - `connect-src 'self' https://0.peerjs.com wss://0.peerjs.com`: eigener Server (Relay, WebSocket, Fragensets) und der PeerJS-Vermittler für den WebRTC-Modus.
+  - `connect-src 'self'`: Verbindungen nur zum eigenen Server (WebSocket-Relay, Fragensets) – kein fremder Dienst.
   - `style-src 'self' 'unsafe-inline'`: `style="…"` für Teamfarben und Animationen (common.js, host.js, player.js, editor.html). Über Styles lässt sich kein Code ausführen.
   - `font-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`.
-  - Meldungen enthalten nur Regel, blockierte Adresse und Seite (ohne Query), höchstens 60 Zeilen pro Minute. Die Browser-Tests (WebRTC, Relay, WebSocket) schlagen bei jedem Verstoß fehl, auch bei solchen im Test-Modus.
-- **Clips:** nur `https://`-Links oder `data:audio/…`/`data:video/…` (base64) in erlaubter Größe – geprüft im Editor, beim Import und noch einmal auf jedem Spielergerät; nie über `innerHTML`. Das Relay bündelt nach Größe und begrenzt Antworten, damit große Clips nicht an den Vercel-Limits scheitern.
-- **Keine fremden Skripte:** PeerJS und der QR-Generator liegen in `vendor/` (bytegleich mit den npm-Paketen, per Test geprüft), kein CDN.
-- **Buzzer fälschungssicher:** Die Reaktionszeit vom Handy ist nur eine Angabe. Der Host misst selbst die Zeit seit dem Öffnen und per Ping die Netzwerk-Verzögerung jedes Geräts; eine Angabe deutlich unter „Messung minus Netz“ wird hochgesetzt (Spielraum gedeckelt: WebRTC 300 ms, Relay 900 ms). Wer per Entwicklertools „101 ms“ schickt, gewinnt so nicht mehr.
+  - Meldungen enthalten nur Regel, blockierte Adresse und Seite (ohne Query), höchstens 60 Zeilen pro Minute. Die Browser-Tests schlagen bei jedem Verstoß fehl, auch bei solchen im Test-Modus.
+- **Clips:** nur `https://`-Links oder `data:audio/…`/`data:video/…` (base64) in erlaubter Größe – geprüft im Editor, beim Import und noch einmal auf jedem Spielergerät; nie über `innerHTML`.
+- **Keine fremden Skripte:** Der QR-Generator liegt in `vendor/` (bytegleich mit dem npm-Paket, per Test geprüft), kein CDN.
+- **Buzzer fälschungssicher:** Die Reaktionszeit vom Handy ist nur eine Angabe. Der Host misst selbst die Zeit seit dem Öffnen und per Ping die Netzwerk-Verzögerung jedes Geräts; eine Angabe deutlich unter „Messung minus Netz“ wird hochgesetzt (Spielraum auf 300 ms gedeckelt). Wer per Entwicklertools „101 ms“ schickt, gewinnt so nicht mehr.
 - **Host prüft jede Spieler-Nachricht** (Form, Länge, Typ) und drosselt Fluten (40 Nachrichten pro Sekunde und Gerät, Emojis eigene Sperre).
-- **Vercel:** Middleware liefert nur Laufzeitdateien aus (Tests, `lib/`, `node_modules/`, Konfiguration und Doku → 404). Seiten-, Host- und Spielleiter-Passwort: Sperre pro IP nach 5 Fehlversuchen (wachsend bis 15 Minuten, `lib/throttle.mjs`, Datenbank-Tabelle `jeop_throttle`), Vergleich in konstanter Zeit, signiertes Login-Cookie.
-- **Relay:** Spieler beweisen den Besitz ihrer Verbindungs-ID (ID = Hash eines geheimen Schlüssels, der nur auf dem Gerät liegt) – niemand kann mit fremder ID senden oder fremde Tipps mitlesen. Limits: Spieler-Anfragen höchstens 32 KB, 600 Nachrichten pro Minute und Verbindung, 3000 pro IP, 30 neue Räume pro Stunde und IP, höchstens 1000 gespeicherte Nachrichten pro Raum; der Host nimmt höchstens 60 Geräte an. Header: CSP `frame-ancestors 'none'`, `X-Frame-Options`, HSTS, `Permissions-Policy`, `nosniff`.
-- **Keine GitHub-Pages-Variante mehr:** Sie lief ohne Passwort, und wer den Raumcode kannte, konnte einen offline gegangenen Host ersetzen. Gespielt wird nur noch über den eigenen Server.
+- **Server:** Die Middleware liefert nur Laufzeitdateien aus (Tests, `lib/`, `node_modules/`, Konfiguration und Doku → 404). Seiten-, Host- und Spielleiter-Passwort: Sperre pro IP nach 5 Fehlversuchen (wachsend bis 15 Minuten, `lib/throttle.mjs`, Datenbank-Tabelle `jeop_throttle`), Vergleich in konstanter Zeit, signiertes Login-Cookie.
+- **Relay:** Spieler beweisen den Besitz ihrer Verbindungs-ID (ID = Hash eines geheimen Schlüssels, der nur auf dem Gerät liegt) – niemand kann mit fremder ID senden oder fremde Tipps mitlesen. Ein Raum gehört dem Browser, der ihn eröffnet hat, bis er nach 2 Tagen abläuft – niemand kann den Host ersetzen, während der kurz weg ist. Limits: Spieler-Nachrichten höchstens 32 KB und 600 pro Minute, 30 neue Räume pro Stunde und IP; der Host nimmt höchstens 60 Geräte an. Header: CSP `frame-ancestors 'none'`, `X-Frame-Options`, HSTS, `Permissions-Policy`, `nosniff`.
+- **Kein WebRTC/PeerJS und kein Vercel mehr:** Die Seite spricht nur noch mit dem eigenen Server; der fremde Vermittlungsdienst von PeerJS ist aus der CSP verschwunden.
 - **Zufall** für Raumcodes und das Mischen der Antworten kommt aus Web Crypto.
 - Die CI bricht bei bekannten Lücken in Laufzeit-Abhängigkeiten ab (`npm audit --omit=dev`).
 
@@ -119,17 +98,14 @@ npm ci
 npx playwright install chromium   # einmalig
 npm test                          # Unit- und Browser-Tests
 npm run test:unit                 # nur Spiellogik (Sekunden, kein Browser)
-npm run test:e2e                  # nur Browser-Tests (WebRTC)
-npm run test:e2e:relay            # Browser-Tests über das HTTP-Relay (wie auf Vercel)
-npm run test:e2e:ws               # Browser-Tests über das WebSocket-Relay (eigener Server)
-npm run test:load                 # Lasttest: 1 Host + 30 Spieler, WebSocket gegen HTTP-Relay
+npm run test:e2e                  # nur Browser-Tests
 ```
 
-- **Unit-Tests** (`tests/unit/`, `node:test`): Spielregeln aus `js/common.js` – Punkte, halbe Punkte beim Klauen, Reihenfolge, Frühstart-Regeln, Buzzer-Auswertung, Teamgröße, Rangliste, Auszeichnungen, und dass der öffentliche Spielstand **nie Antworten** enthält. Außerdem Relay, Passwortsperre und Fragenset-Speicher (Host-Passwort, Speichern/Laden/Löschen, Eingabeprüfung).
-- **Browser-Tests** (`tests/e2e/`, Playwright): Host und mehrere Spieler in echten Browsern, verbunden über einen lokal gestarteten Vermittlungsserver (kein Internet nötig). Abgedeckt: Spielablauf, Host-Notizen, Punkte-Animation, Buzzer inkl. Anti-Spam und fairer Reaktionszeit, Team-Modus, Namensvergabe, TV-Ansicht, Bilder, verpixelte Bilder, Siegerehrung, Runden-Intro, Handy-Layout (360/390 px) Fragenset-Bibliothek (anlegen, wechseln, Import, Löschen; übers Relay mit Host-Passwort und zweitem Gerät), Wiederverbinden nach stillem Verbindungsabbruch und die Verbindungshilfe: Direkte Verbindungen werden verboten, ein lokaler TURN-Server (`node-turn`) muss übernehmen.
+- **Unit-Tests** (`tests/unit/`, `node:test`): Spielregeln aus `js/common.js` – Punkte, halbe Punkte beim Klauen, Reihenfolge, Frühstart-Regeln, Buzzer-Auswertung, Teamgröße, Rangliste, Auszeichnungen, und dass der öffentliche Spielstand **nie Antworten** enthält. Außerdem WebSocket-Relay, Server, Passwortsperre und Fragenset-Speicher (Host-Passwort, Speichern/Laden/Löschen, Eingabeprüfung).
+- **Browser-Tests** (`tests/e2e/`, Playwright): Host und mehrere Spieler in echten Browsern, verbunden über dasselbe WebSocket-Relay wie auf dem Server (lokal gestartet, kein Internet nötig). Abgedeckt: Spielablauf, Host-Notizen, Punkte-Animation, Buzzer inkl. Anti-Spam und fairer Reaktionszeit, Team-Modus, Namensvergabe, TV-Ansicht, Bilder, verpixelte Bilder, Siegerehrung, Runden-Intro, Handy-Layout (360/390 px) Fragenset-Bibliothek (anlegen, wechseln, Import, Löschen; mit Host-Passwort und zweitem Gerät) und Wiederverbinden nach einem Verbindungsabbruch.
 - Screenshots der Handy-Ansicht: `SHOTS=./shots npm run test:e2e`.
 
 ## CI und Veröffentlichung
-`.github/workflows/ci.yml` führt bei jedem Push und Pull Request alle Tests aus (WebRTC, HTTP-Relay und WebSocket-Relay) und prüft die Laufzeit-Abhängigkeiten auf bekannte Lücken. Veröffentlicht wird über Coolify auf dem eigenen Server, das jeden Push auf `main` selbst baut und startet.
+`.github/workflows/ci.yml` führt bei jedem Push und Pull Request alle Tests aus und prüft die Laufzeit-Abhängigkeiten auf bekannte Lücken. Veröffentlicht wird über Coolify auf dem eigenen Server, das jeden Push auf `main` selbst baut und startet.
 
-Lokal ansehen: `python3 -m http.server` im Repo-Ordner, dann `http://localhost:8000` öffnen.
+Zum Entwickeln: `JEOPARDY_PASSWORD=test npm start`, dann `http://localhost:3000` öffnen.

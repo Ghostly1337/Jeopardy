@@ -30,10 +30,9 @@ test('Kurzer Beitrittslink überlebt den Round-Trip', () => {
   assert.equal(decode(url), url);
 });
 
-test('Langer Link mit TURN-Zugang im #-Teil überlebt den Round-Trip', () => {
-  const turn = { urls: ['turn:turn.example.org:3478?transport=udp', 'turns:turn.example.org:443?transport=tcp'], username: 'quiz', credential: 'geheim-geheim' };
-  const url = J.joinUrl('https://ghostly1337.github.io/Jeopardy/host.html', 'XYZ789', turn);
-  assert.match(url, /^https:\/\/ghostly1337\.github\.io\/Jeopardy\/player\.html\?room=XYZ789#t=[\w-]+$/);
+test('Langer Link (lange Adresse) überlebt den Round-Trip', () => {
+  const url = J.joinUrl('https://eine-ziemlich-lange-adresse.fuer-das-quiz.example.org/unterordner/noch-einer/host.html?x=1#y', 'XYZ789');
+  assert.equal(url, 'https://eine-ziemlich-lange-adresse.fuer-das-quiz.example.org/unterordner/noch-einer/player.html?room=XYZ789');
   assert.equal(decode(url), url);
 });
 

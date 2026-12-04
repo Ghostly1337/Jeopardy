@@ -34,13 +34,13 @@ test('Ohne Login: Passwortseite mit Sicherheits-Headern, API antwortet 401', asy
   assert.match(await res.text(), /action="\/api\/login"/);
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal((await get('/api/relay?op=ping')).status, 401);
+  assert.equal((await get('/api/ping')).status, 401);
   assert.equal((await get('/api/sets')).status, 401);
 });
 
 test('Nur Laufzeit-Dateien werden ausgeliefert – auch angemeldet', async () => {
   for (const p of ['/server.mjs', '/lib/ws-hub.mjs', '/package.json', '/.env', '/tests/unit/server.test.js',
-    '/node_modules/ws/package.json', '/api/relay.mjs', '/middleware.js', '/js/../server.mjs', '/%2e%2e/etc/passwd']) {
+    '/node_modules/ws/package.json', '/api/relay', '/vendor/peerjs.min.js', '/middleware.js', '/js/../server.mjs', '/%2e%2e/etc/passwd']) {
     const res = await get(p, { cookie });
     assert.equal(res.status, 404, p);
   }
@@ -56,8 +56,9 @@ test('Angemeldet: Seiten, Skripte und 304 bei unveränderter Datei', async () =>
   assert.match(js.headers.get('content-type'), /javascript/);
   const again = await get('/js/net.js', { cookie, 'if-none-match': js.headers.get('etag') });
   assert.equal(again.status, 304);
-  const ping = await (await get('/api/relay?op=ping', { cookie })).json();
-  assert.equal(ping.ws, true, 'eigener Server meldet das WebSocket-Relay');
+  const ping = await (await get('/api/ping', { cookie })).json();
+  assert.equal(ping.ws, true, 'Server meldet das WebSocket-Relay');
+  assert.equal(typeof ping.hostGate, 'boolean');
 });
 
 test('Ohne Datenbank: Fragensets antworten sauber (kein 500)', async () => {

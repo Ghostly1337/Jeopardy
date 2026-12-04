@@ -40,7 +40,7 @@ test('Ohne Cookie kommt die Passwortseite; das Formular geht an /api/login', asy
 });
 
 test('API ohne Cookie antwortet 401 als JSON; /api/login selbst ist erreichbar', async () => {
-  const res = await gate(req('/api/relay?op=ping'), PW);
+  const res = await gate(req('/api/ping'), PW);
   assert.equal(res.status, 401);
   assert.deepEqual(await res.json(), { error: 'unauthorized' });
   assert.equal(await gate(req('/api/login', { method: 'POST' }), PW), undefined);
@@ -56,7 +56,7 @@ test('Styles, Schriften und das Theme-Skript sind ohne Passwort erreichbar, der 
 
 test('Signiertes Cookie lässt durch; altes Passwort, gefälschte und abgelaufene Cookies nicht', async () => {
   assert.equal(await gate(await withCookie('/host.html'), PW), undefined);
-  assert.equal(await gate(await withCookie('/api/relay?op=ping'), PW), undefined);
+  assert.equal(await gate(await withCookie('/api/ping'), PW), undefined);
   assert.equal((await gate(await withCookie('/host.html', 'altes-passwort'), PW)).status, 200);
   const t = await signSession(PW);
   const forged = t.replace(/\.(\d+)\./, (m, exp) => `.${Number(exp) + 999999}.`);
@@ -94,11 +94,11 @@ test('HTML im Weiterleitungsziel bleibt Text; Fehlermeldungen nur aus fester Lis
 
 test('Nur Laufzeitdateien werden ausgeliefert, auch mit gültigem Cookie', async () => {
   for (const ok of ['/', '/index.html', '/host.html', '/player.html', '/editor.html', '/js/host.js', '/css/style.css',
-    '/vendor/peerjs.min.js', '/fonts/x.woff2', '/icons/favicon.svg', '/api/relay', '/api/sets', '/api/login', '/__login']) {
+    '/vendor/qrcode.js', '/fonts/x.woff2', '/icons/favicon.svg', '/api/ping', '/api/ws', '/api/sets', '/api/login', '/__login']) {
     assert.ok(pathAllowed(ok), ok);
   }
   for (const bad of ['/CLAUDE.md', '/README.md', '/package.json', '/package-lock.json', '/vercel.json', '/middleware.js',
-    '/tests/e2e/helpers.js', '/lib/sets-core.mjs', '/node_modules/peer/package.json', '/api/relay.mjs', '/api/login.mjs',
+    '/tests/e2e/helpers.js', '/lib/sets-core.mjs', '/node_modules/ws/package.json', '/api/relay', '/api/relay.mjs', '/api/login.mjs',
     '/.github/workflows/ci.yml', '/.env', '/js/', '/js/../CLAUDE.md', '/scripts/x.sh']) {
     assert.ok(!pathAllowed(bad), bad);
   }

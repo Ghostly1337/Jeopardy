@@ -1,11 +1,10 @@
-// Vercel Routing Middleware: Passwort-Sperre vor der ganzen Seite.
-// WICHTIG: keine Importe. Vercel kompiliert die Middleware zu CommonJS; ein Import aus einem
-// ES-Modul (lib/*.mjs) lässt sie mit ERR_REQUIRE_ESM abstürzen (500 auf jeder Seite).
-// Ein Test (tests/unit/auth.test.js) prüft das.
+// Passwort-Sperre vor der ganzen Seite und Liste der Dateien, die überhaupt ausgeliefert werden.
+// server.mjs ruft gate() für jede Anfrage auf.
 //
-// Ablauf: Die Login-Seite schickt das Passwort an /api/login (Vercel Function). Dort wird es mit
-// Sperre pro IP geprüft und ein signiertes Cookie gesetzt (lib/session.mjs). Die Middleware prüft
-// hier nur noch dieses Cookie – mit einer eigenen Kopie von verifySession (Test: beide stimmen überein).
+// Ablauf: Die Login-Seite schickt das Passwort an /api/login. Dort wird es mit Sperre pro IP
+// geprüft und ein signiertes Cookie gesetzt (lib/session.mjs). Hier wird nur noch dieses Cookie
+// geprüft – mit einer eigenen Kopie von verifySession (Test: beide stimmen überein). Die Datei
+// kommt bewusst ohne Importe aus (stammt aus der Zeit auf Vercel; ein Test hält das fest).
 
 export const COOKIE = 'jeop_auth';
 export const LOGIN_PATH = '/__login';
@@ -18,7 +17,7 @@ const LOGIN_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font
 // im Repo (Tests, lib/, node_modules/, Konfiguration, Doku) antwortet mit 404, auch angemeldet.
 const ALLOWED_FILES = new Set(['/', '/index.html', '/host.html', '/player.html', '/editor.html', '/favicon.ico', LOGIN_PATH]);
 const ALLOWED_PREFIXES = ['/css/', '/js/', '/fonts/', '/vendor/', '/icons/'];
-const ALLOWED_API = new Set(['/api/relay', '/api/sets', '/api/ws', '/api/csp-report', LOGIN_API]);
+const ALLOWED_API = new Set(['/api/ping', '/api/sets', '/api/ws', '/api/csp-report', LOGIN_API]);
 export function pathAllowed(pathname) {
   if (pathname.includes('..') || pathname.includes('\\')) return false;
   return ALLOWED_FILES.has(pathname) || ALLOWED_API.has(pathname)

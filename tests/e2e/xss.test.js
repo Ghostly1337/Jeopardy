@@ -3,10 +3,10 @@
 // eingeschleusten Code zusätzlich blockieren (Verstöße landen in env.errors).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startEnv, openHost, joinPlayer, TRANSPORT } = require('./helpers');
+const { startEnv, openHost, joinPlayer } = require('./helpers');
 
 // Escaping in der Oberfläche hängt nicht vom Transport ab: einmal reicht (Flut-Test läuft in beiden)
-const ONCE = { skip: TRANSPORT !== 'peer' && 'transportunabhängig, läuft im WebRTC-Durchlauf' };
+const ONCE = {};
 
 let env;
 test.before(async () => { env = await startEnv(); });

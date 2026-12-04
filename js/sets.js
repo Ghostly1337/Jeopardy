@@ -1,6 +1,6 @@
 // Fragenset-Bibliothek: mehrere Sets speichern und im Editor zwischen ihnen wechseln.
-// Auf Vercel liegen die Sets in der Datenbank (api/sets, geschützt durch das Host-Passwort),
-// sonst (GitHub Pages, lokal) im localStorage dieses Browsers.
+// Mit Datenbank liegen die Sets auf dem Server (api/sets, geschützt durch das Host-Passwort),
+// ohne Datenbank im localStorage dieses Browsers.
 // Das gerade aktive Set wird zusätzlich als Arbeitskopie unter J.SET_KEY abgelegt – daraus
 // liest das Host-Pult wie bisher.
 (function () {

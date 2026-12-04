@@ -1,14 +1,13 @@
-// Verbindungsschicht: WebRTC (PeerJS), HTTP-Relay (Vercel, api/relay) oder WebSocket-Relay
-// (eigener Server, api/ws). Beide Relays funktionieren in jedem Netz, weil sie nur normales HTTPS
-// brauchen – keine direkte Verbindung zwischen den Geräten. Das WebSocket-Relay hält die Verbindung
-// offen und leitet sofort weiter (kein Long-Polling). Die Relay-Klassen bilden die von host.js und
-// player.js genutzte PeerJS-Schnittstelle nach, damit die Spiellogik unverändert bleibt.
+// Verbindungsschicht: WebSocket-Relay des eigenen Servers (api/ws, lib/ws-hub.mjs).
+// Der Host-Browser bleibt die Quelle der Wahrheit; der Server leitet nur weiter. Das funktioniert
+// in jedem Netz, weil nur normales HTTPS/WSS gebraucht wird – keine direkte Verbindung zwischen
+// den Geräten. (Früher gab es zusätzlich WebRTC/PeerJS und ein HTTP-Relay für Vercel; beides ist
+// entfernt.) host.js und player.js nutzen J.net.createPeer(): mit ID = Host, ohne = Spieler.
 (function () {
-  const API = 'api/relay';
+  const PING = 'api/ping';
   const HOST_TOKEN_KEY = 'jeopardy.hostToken';
   const HEARTBEAT_MS = 5000;     // Spieler melden sich regelmäßig beim Host
   const CONN_TIMEOUT_MS = 20000; // so lange ohne Lebenszeichen → Verbindung gilt als weg
-  const WAIT_MS = 8000;          // Long-Poll-Dauer pro Anfrage
   const RETRY_MS = 1500;
 
   const randomId = (n = 16) => {
@@ -41,27 +40,6 @@
     try { if (pw) sessionStorage.setItem(GAME_PW_KEY, pw); else sessionStorage.removeItem(GAME_PW_KEY); } catch (e) {}
   }
 
-  async function api(op, body, signal, extraHeaders) {
-    const res = await fetch(`${API}?op=${op}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...extraHeaders },
-      body: JSON.stringify(body),
-      signal,
-      cache: 'no-store',
-      credentials: 'same-origin',
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(json.error || 'HTTP ' + res.status);
-      err.status = res.status;
-      err.retryAfter = Number(res.headers.get('retry-after')) || 0;
-      throw err;
-    }
-    return json;
-  }
-
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
   class Emitter {
     constructor() { this._h = {}; }
     on(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); return this; }
@@ -70,47 +48,6 @@
 
   const MAX_BATCH_CHARS = 2_400_000; // unter dem Relay-Limit (3 MB) mit Luft für den Umschlag
   const MAX_MSG_CHARS = 2_900_000;
-
-  // Sendet Nachrichten der Reihe nach (immer nur eine Anfrage gleichzeitig) und bündelt,
-  // was sich in der Zwischenzeit ansammelt.
-  class Outbox {
-    constructor(params) {
-      this.params = params; // () => { room, as, token? }
-      this.queue = [];
-      this.busy = false;
-      this.stopped = false;
-    }
-    push(msg) {
-      if (this.stopped) return;
-      this.queue.push(msg);
-      if (!this.busy) this.flush();
-    }
-    async flush() {
-      this.busy = true;
-      while (this.queue.length && !this.stopped) {
-        // Bündeln nach Anzahl UND Größe: Clips sind groß, das Relay nimmt höchstens ~3 MB pro Anfrage
-        let size = 0;
-        let n = 0;
-        while (n < this.queue.length && n < 50) {
-          const len = JSON.stringify(this.queue[n]).length;
-          if (len > MAX_MSG_CHARS) { console.warn('Relay: Nachricht zu groß, verworfen'); this.queue.splice(n, 1); continue; }
-          if (n && size + len > MAX_BATCH_CHARS) break;
-          size += len;
-          n++;
-        }
-        if (!n) continue;
-        const batch = this.queue.splice(0, n);
-        try {
-          await api('send', { ...this.params(), msgs: batch });
-        } catch (e) {
-          if (e.status && e.status < 500 && e.status !== 429) continue; // abgelehnt: verwerfen
-          this.queue.unshift(...batch);
-          await sleep(RETRY_MS);
-        }
-      }
-      this.busy = false;
-    }
-  }
 
   // ---------- Host-Seite ----------
   class HostConn extends Emitter {
@@ -210,172 +147,7 @@
     disconnect() {}
   }
 
-  class RelayHostPeer extends HostBase {
-    constructor(room) {
-      super(room);
-      this.cursor = -1;
-      this.outbox = new Outbox(() => ({ room, as: 'host', token: this.token }));
-      this.abort = new AbortController();
-      this._start();
-    }
-    _push(items) { items.forEach((it) => this.outbox.push(it)); }
-    async _start() {
-      try {
-        // Spielleiter-Passwort (nur für diesen Tab gemerkt); ersatzweise das Host-Passwort aus dem Editor
-        const pw = gamePassword();
-        const res = await api('host', { room: this.room, token: this.token }, this.abort.signal, pw ? { 'x-game-password': pw } : undefined);
-        this.cursor = res.seq;
-      } catch (e) {
-        if (this.destroyed) return;
-        if (e.status === 401) return this.emit('error', { type: 'game-password' }); // wartet auf retry()
-        if (e.status === 429) return this.emit('error', { type: 'game-password', lockedFor: e.retryAfter || 60 });
-        if (e.status === 409) return this.emit('error', { type: 'unavailable-id' });
-        this.emit('error', { type: 'network' });
-        await sleep(RETRY_MS * 2);
-        if (!this.destroyed) this._start();
-        return;
-      }
-      this._online(true);
-      this._loop();
-    }
-    // Nach Eingabe des Spielleiter-Passworts erneut anmelden
-    retry() { if (!this.destroyed) this._start(); }
-    async _loop() {
-      while (!this.destroyed) {
-        try {
-          const res = await api('poll', { room: this.room, as: 'host', token: this.token, after: this.cursor, wait: WAIT_MS }, this.abort.signal);
-          this.cursor = res.seq;
-          this._online(true);
-          res.msgs.forEach((m) => this._incoming(m.peer, m.body));
-        } catch (e) {
-          if (this.destroyed) return;
-          if (e.status === 403) {
-            // Raum wurde (nach langer Abwesenheit) übernommen → neu anmelden
-            this._online(false);
-            return this._start();
-          }
-          this._online(false);
-          await sleep(RETRY_MS);
-        }
-      }
-    }
-    destroy() {
-      if (this.destroyed) return;
-      this.destroyed = true;
-      clearInterval(this.sweep);
-      this.abort.abort();
-      this.outbox.stopped = true;
-    }
-  }
-
-  // ---------- Spieler-Seite ----------
-  class PlayerConn extends Emitter {
-    constructor(peer, room) {
-      super();
-      this.peer = peer;
-      this.room = room;
-      // Geheimer Schlüssel nur auf diesem Gerät; die ID ist sein Hash (das Relay prüft das).
-      // So kann niemand mit unserer ID senden oder unsere privaten Nachrichten abholen.
-      this.key = randomId(32);
-      this.id = null;
-      this.open = false;
-      this.closed = false;
-      this.cursor = -1;
-      this.hostSeenAt = 0;
-      this.abort = new AbortController();
-      this.outbox = new Outbox(() => ({ room, as: this.id, key: this.key }));
-      this._start();
-    }
-    async _start() {
-      this.id = await connIdFor(this.key);
-      let first = true;
-      while (!this.closed) {
-        try {
-          const res = await api('poll', { room: this.room, as: this.id, key: this.key, after: this.cursor, wait: first ? 0 : WAIT_MS }, this.abort.signal);
-          if (this.closed) return;
-          this.cursor = res.seq;
-          if (res.host) this.hostSeenAt = Date.now();
-          if (first) {
-            first = false;
-            if (!res.host) {
-              this._end();
-              return this.peer.emit('error', { type: 'peer-unavailable' });
-            }
-            this.outbox.push({ body: { t: 'open' } });
-            this.beat = setInterval(() => this.outbox.push({ body: { t: 'hb' } }), HEARTBEAT_MS);
-            continue;
-          }
-          res.msgs.forEach((m) => this._incoming(m.body));
-          if (Date.now() - this.hostSeenAt > CONN_TIMEOUT_MS) return this._end(true);
-        } catch (e) {
-          if (this.closed) return;
-          if (first) {
-            this._end();
-            return this.peer.emit('error', { type: 'network' });
-          }
-          if (Date.now() - this.hostSeenAt > CONN_TIMEOUT_MS) return this._end(true);
-          await sleep(RETRY_MS);
-        }
-      }
-    }
-    _incoming(body) {
-      if (!body || this.closed) return;
-      if (body.t === 'data') {
-        if (!this.open) { this.open = true; this.emit('open'); }
-        this.emit('data', body.d);
-      } else if (body.t === 'close' || body.t === 'reopen') {
-        this._end(true);
-      }
-    }
-    send(data) { if (this.open) this.outbox.push({ body: { t: 'data', d: data } }); }
-    close() {
-      if (this.closed) return;
-      this._sendClose();
-      this._end(false);
-    }
-    _sendClose() {
-      if (!this.id) return;
-      const payload = JSON.stringify({ room: this.room, as: this.id, key: this.key, msgs: [{ body: { t: 'close' } }] });
-      try {
-        if (navigator.sendBeacon && navigator.sendBeacon(`${API}?op=send`, new Blob([payload], { type: 'application/json' }))) return;
-      } catch (e) {}
-      fetch(`${API}?op=send`, { method: 'POST', body: payload, headers: { 'content-type': 'application/json' }, keepalive: true }).catch(() => {});
-    }
-    _end(emitClose) {
-      if (this.closed) return;
-      this.closed = true;
-      this.open = false;
-      clearInterval(this.beat);
-      this.abort.abort();
-      this.outbox.stopped = true;
-      this.peer.conns.delete(this);
-      if (emitClose) this.emit('close');
-    }
-  }
-
-  class RelayPlayerPeer extends Emitter {
-    constructor() {
-      super();
-      this.conns = new Set();
-      this.destroyed = false;
-      this.disconnected = false;
-      setTimeout(() => { if (!this.destroyed) this.emit('open', 'relay'); }, 0);
-    }
-    connect(peerId) {
-      const room = String(peerId).slice(J.peerId('').length);
-      const c = new PlayerConn(this, room);
-      this.conns.add(c);
-      return c;
-    }
-    reconnect() {}
-    destroy() {
-      if (this.destroyed) return;
-      this.destroyed = true;
-      this.conns.forEach((c) => c.close());
-    }
-  }
-
-  // ---------- WebSocket-Relay (eigener Server) ----------
+  // ---------- WebSocket-Relay ----------
   // Eine offene Verbindung pro Gerät. Der Server antwortet auf die Anmeldung (host/join) mit 'ok',
   // leitet danach sofort weiter und schickt alle 10 s ein Lebenszeichen ('ka'). Bricht die Verbindung
   // ab (Funkloch, Handy im Hintergrund), baut sie sich von selbst neu auf – mit derselben Kennung,
@@ -621,20 +393,22 @@
     }
   }
 
-  // ---------- Auswahl ----------
-  // Eigener Server (meldet ws) → WebSocket-Relay; Vercel → HTTP-Relay; ohne Server → WebRTC.
+  // ---------- Start ----------
+  // Der Server meldet, ob das Host-Pult gleich nach dem Spielleiter-Passwort fragen soll.
+  // Ohne erreichbaren Server gibt es keine Verbindung (available() = false → Hinweis im Pult).
   let mode = null;
+  let hostGate = false;
   const ready = (async () => {
-    if (window.JEOP_TRANSPORT) return (mode = window.JEOP_TRANSPORT);
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(`${API}?op=ping`, { cache: 'no-store', signal: ctrl.signal });
+      const res = await fetch(PING, { cache: 'no-store', signal: ctrl.signal });
       clearTimeout(t);
       const json = res.ok ? await res.json() : null;
-      mode = json && json.ws && typeof WebSocket !== 'undefined' ? 'ws' : json && json.relay ? 'relay' : 'peer';
+      mode = json && json.ws && typeof WebSocket !== 'undefined' ? 'ws' : 'none';
+      hostGate = !!(json && json.hostGate);
     } catch (e) {
-      mode = 'peer';
+      mode = 'none';
     }
     return mode;
   })();
@@ -643,17 +417,13 @@
     ready,
     setGamePassword,
     get mode() { return mode; },
-    available: () => mode === 'relay' || mode === 'ws' || typeof Peer !== 'undefined',
-    // PeerJS-kompatibel: mit ID = Host, ohne ID = Spieler.
-    // options (z. B. ICE/TURN der Verbindungshilfe) gelten nur für WebRTC; das Relay braucht sie nicht.
-    createPeer(id, options) {
-      if (mode === 'ws') {
-        const p = id ? new WsHostPeer(id.slice(J.peerId('').length)) : new WsPlayerPeer();
-        if (window.JEOP_TEST && id) window.__peer = p; // Browser-Tests kappen die Verbindung gezielt
-        return p;
-      }
-      if (mode === 'relay') return id ? new RelayHostPeer(id.slice(J.peerId('').length)) : new RelayPlayerPeer();
-      return id ? new Peer(id, options) : new Peer(options);
+    get hostGate() { return hostGate; },
+    available: () => mode === 'ws',
+    // Mit ID = Host (Raumcode steckt in der ID), ohne ID = Spieler
+    createPeer(id) {
+      const p = id ? new WsHostPeer(id.slice(J.peerId('').length)) : new WsPlayerPeer();
+      if (window.JEOP_TEST && id) window.__peer = p; // Browser-Tests kappen die Verbindung gezielt
+      return p;
     },
   };
 })();

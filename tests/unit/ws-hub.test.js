@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 let createHub, WS_LIMITS, connIdFor, memoryThrottle;
 test.before(async () => {
   ({ createHub, WS_LIMITS } = await import('../../lib/ws-hub.mjs'));
-  ({ connIdFor } = await import('../../lib/relay-core.mjs'));
+  ({ connIdFor } = await import('../../lib/ws-hub.mjs'));
   ({ memoryThrottle } = await import('../../lib/throttle.mjs'));
   WS_LIMITS.failDelayMs = 0;
 });

@@ -8,16 +8,6 @@
   }
   document.title = `Jeopardy – Raum ${room}`;
 
-  // Verbindungshilfe (TURN) aus dem Beitrittslink übernehmen und für diesen Raum merken
-  const TURN_ROOM_KEY = 'jeopardy.turn.' + room;
-  const fromLink = /(?:^|[#&])t=([\w-]+)/.exec(location.hash);
-  if (fromLink) {
-    J.saveTurn(J.decodeTurn(fromLink[1]), TURN_ROOM_KEY);
-    history.replaceState(null, '', location.pathname + location.search); // Zugang nicht in der Adresszeile lassen
-  }
-  const turn = J.loadTurn(TURN_ROOM_KEY);
-  const peerOptions = () => ({ config: J.iceConfig(turn, window.JEOP_FORCE_RELAY) });
-
   function setStatus(text, ok) {
     $('status').textContent = text;
     $('status').className = 'status ' + (ok ? 'ok' : 'bad');
@@ -484,7 +474,7 @@
   let pickerError = '';
 
   // TV: großer QR-Code zum Beitreten, solange noch nichts gespielt wurde; per QR-Taste ein-/ausblendbar
-  const inviteUrl = J.joinUrl(location.href, room, turn);
+  const inviteUrl = J.joinUrl(location.href, room);
   if (window.JQR && room) {
     try { $('inviteQr').innerHTML = JQR.svg(inviteUrl); } catch (e) { /* zu lang/kein ASCII: nur Text */ }
   }
@@ -811,7 +801,6 @@
   let peer;
   let conn;
   let retryTimer;
-  let hintTimer;
 
   function scheduleRetry() {
     clearTimeout(retryTimer);
@@ -830,17 +819,7 @@
     conn = peer.connect(J.peerId(room), { reliable: true });
     if (window.JEOP_TEST) window.__jeopConn = conn; // nur für Browser-Tests (z. B. kaputte Nachrichten)
     const thisConn = conn;
-    // Kommt die Direktverbindung nicht zustande, blockiert meist das Netz (z. B. Uni-WLAN)
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => {
-      if (thisConn !== conn || conn.open || J.net.mode !== 'peer') return; // nur WebRTC hat dieses Problem
-      setStatus('Keine Direktverbindung', false);
-      $('waiting').textContent = turn
-        ? 'Die Verbindung kommt nicht zustande, obwohl die Verbindungshilfe aktiv ist. Prüft den TURN-Zugang im Host-Pult oder wechselt auf mobile Daten.'
-        : 'Die Verbindung kommt nicht zustande – vermutlich blockiert euer Netz direkte Verbindungen (z. B. im selben Uni-WLAN). Wechsle auf mobile Daten, oder der Host richtet im Host-Pult die „Verbindungshilfe“ ein und schickt den Link neu.';
-    }, window.JEOP_CONNECT_HINT_MS || 12000);
     conn.on('open', () => {
-      clearTimeout(hintTimer);
       setStatus(`Raum ${room}`, true);
       sendHello();
     });
@@ -908,11 +887,11 @@
 
   function startPeer() {
     if (!J.net.available()) {
-      setStatus('PeerJS nicht geladen (offline?)', false);
+      setStatus('Server nicht erreichbar', false);
       $('waiting').textContent = 'Keine Verbindung möglich. Internet prüfen und neu laden.';
       return;
     }
-    peer = J.net.createPeer(null, peerOptions());
+    peer = J.net.createPeer(null);
     peer.on('open', connect);
     peer.on('error', (err) => {
       if (err.type === 'peer-unavailable') {

@@ -15,22 +15,20 @@
     <h1 class="logo">JEOPARDY<span>!</span></h1>
     <p class="tagline">Das Quiz für eure Runde – live auf jedem Gerät.</p>
 
-    <div class="card">
-      <h2>Mitspielen</h2>
-      <form class="row" id="joinForm">
-        <input id="code" maxlength="6" placeholder="CODE" autocomplete="off" required>
-        <button class="primary" type="submit">Beitreten</button>
-      </form>
-    </div>
+    <form class="join" id="joinForm">
+      <label for="code">Raumcode vom Host</label>
+      <input id="code" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" required>
+      <button class="primary" type="submit" id="joinBtn">Beitreten</button>
+      <p class="hint" id="joinHint" role="alert"></p>
+    </form>
 
-    <div class="card">
-      <h2>Spielleitung</h2>
+    <section class="host-links" aria-label="Spielleitung">
+      <p>Du leitest das Spiel?</p>
       <div class="row">
-        <a class="btn primary" href="host.html">Spiel hosten</a>
+        <a class="btn" href="host.html">Spiel hosten</a>
         <a class="btn" href="editor.html">Fragen bearbeiten</a>
       </div>
-      <p class="hint">Fragen und Spielstand werden nur in deinem Browser gespeichert.</p>
-    </div>
+    </section>
   </main>
   <script src="js/index.js"></script>
 </body>

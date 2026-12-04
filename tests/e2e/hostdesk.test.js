@@ -92,6 +92,16 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
       assert.ok(box.height >= 40 && box.width >= 80, `Knopf ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
   });
+  await t.test('Moduswechsel fragt nicht nach; „Rückgängig“ holt die Spieler zurück', async () => {
+    await host.click('#cancel');
+    let asked = false;
+    host.on('dialog', () => { asked = true; });
+    await host.click('#modeTeam');
+    await host.waitForFunction(() => document.querySelectorAll('.prow').length === 0);
+    assert.equal(asked, false, 'keine Browser-Rückfrage');
+    await host.click('#undo');
+    await host.waitForFunction(() => document.querySelectorAll('.prow').length === 3);
+  });
   await anna.context().close();
   assert.deepEqual(env.allErrors, []);
 });

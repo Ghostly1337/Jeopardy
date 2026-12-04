@@ -840,7 +840,7 @@
   }
   function setMode(mode) {
     if (state.mode === mode) return;
-    if (state.players.length && !confirm('Moduswechsel entfernt alle Spieler/Teams und setzt die Punkte zurück. (Rückgängig möglich)')) return;
+    // Ohne Rückfrage (Wunsch des Nutzers): „Rückgängig“ holt Spieler und Punkte zurück
     conns.forEach((c) => {
       if (c.playerId) { c.playerId = null; c.memberName = null; if (c.open) c.send({ type: 'released' }); }
     });

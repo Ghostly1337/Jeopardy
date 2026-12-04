@@ -1572,3 +1572,54 @@ body.tv .buzz-area, body.tv .react-bar { display: none !important; }
 .game-gate input { flex: 1; min-width: 160px; }
 .game-gate .hint { flex-basis: 100%; color: #f87171; }
 .game-gate .hint:empty { display: none; }
+
+/* ---------- Host-Pult: Bedienung (Paket 1) ----------
+   Was man jede Frage drückt, ist groß; was man selten braucht, ist eingeklappt. */
+/* Wertung: große Knöpfe; wer gebuzzert hat, steht vorn über die ganze Breite */
+.judge { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.judge .jrow { padding: 10px 10px 10px 16px; gap: 8px; min-height: 60px; }
+.judge .jrow .name { font-size: 17px; }
+.judge .jrow button { padding: 12px 16px; font-size: 16px; font-weight: 800; border-radius: 10px; min-width: 84px; }
+.judge .jrow.buzzed { order: -1; grid-column: 1 / -1; min-height: 76px; padding: 12px 12px 12px 20px; }
+.judge .jrow.buzzed .name { font-size: 22px; }
+.judge .jrow.buzzed button { padding: 16px 28px; font-size: 20px; min-width: 130px; }
+.judge .verdict { font-size: 15px; }
+/* Unter der Frage: Aufdecken ist die Hauptsache, Abbrechen tritt zurück */
+.clue-actions button { padding: 12px 16px; }
+.clue-actions button.quiet, .clue-actions button.quiet:not(.primary) { background: transparent; border-color: transparent; color: color-mix(in srgb, var(--stage-text) 60%, transparent); margin-left: auto; }
+.clue-actions button.quiet:hover { color: var(--stage-text); border-color: var(--stage-line); }
+/* Raumcode: nach Spielbeginn eine Zeile */
+.room.compact { padding: 6px 12px; }
+.room.compact .join-line, .room.compact #copy { display: none; }
+.room.compact .code { font-size: 22px; }
+.room .label, .panel h3 { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.panel h3 { color: var(--text); font-size: 15px; }
+/* Punkteliste: eine Zeile pro Spieler – Name, Punkte, ±100; Seltenes steckt im „⋯“-Menü */
+.prow { grid-template-columns: minmax(0, 1fr) 76px auto; gap: 8px; padding: 9px 0; }
+.prow .pname { font-size: 16px; }
+.prow.has-turn .pname::after { content: " 🎯"; }
+.prow .pbtns { position: relative; }
+.prow .pbtns button { padding: 7px 9px; }
+.prow .pmore { padding: 7px 8px; font-weight: 800; }
+.pmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.pmenu[hidden] { display: none; }
+.prow .pbtns .pmenu-item { justify-content: flex-start; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 8px; filter: none; opacity: 1; box-shadow: none; }
+.prow .pbtns .pmenu-item:hover { background: var(--surface-2); }
+.prow .pbtns .danger-item { color: var(--red); }
+.prow .pmembers { grid-column: 1 / -1; }
+@media (max-width: 600px) { .prow { grid-template-columns: minmax(0, 1fr) 70px auto; } .prow .pbtns { grid-column: auto; } }
+/* Einstellungen: eingeklappt, damit im Spiel nur Punkte und Verlauf zu sehen sind */
+.settings > summary { cursor: pointer; font-weight: 700; font-size: 15px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.settings > summary::-webkit-details-marker { display: none; }
+.settings > summary::after { content: "▾"; color: var(--muted); transition: transform .15s; }
+.settings[open] > summary::after { transform: rotate(180deg); }
+.settings[open] > summary { margin-bottom: 16px; }
+.settings h3 { font-size: 13px; color: var(--muted); margin-top: 16px; }
+.settings h3:first-of-type { margin-top: 0; }
+/* Schalter zeigen ihren Zustand mit einem Punkt – Aktionen haben keinen */
+button.switch::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--muted); opacity: .5; vertical-align: middle; }
+button.switch.on::after { background: var(--green); opacity: 1; }
+button.danger { background: transparent; border-color: color-mix(in srgb, var(--red) 40%, transparent); color: var(--red); }
+button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
+.settings .danger-head { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }

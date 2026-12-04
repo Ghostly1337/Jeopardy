@@ -81,8 +81,9 @@ test('Ohne „am Zug“ bekommen alle volle Punkte', async () => {
   const { host, code } = await setup();
   const anna = await joinPlayer(env, code, { pick: 'Anna' });
   const ben = await joinPlayer(env, code, { pick: 'Ben' });
-  // Host nimmt den Zug weg (🎯 bei Anna nochmal klicken)
-  await host.locator('.prow').nth(0).locator('button:has-text("🎯")').click();
+  // Host nimmt den Zug weg („⋯“-Menü bei Anna → „Nicht mehr am Zug“)
+  await host.locator('.prow').nth(0).locator('.pmore').click();
+  await host.locator('.prow').nth(0).locator('.turn-btn:text-is("🎯 Nicht mehr am Zug")').click();
   await host.locator('.cell.val').nth(0).click();
   for (const p of [anna, ben]) {
     await p.waitForSelector('.mc-opt');

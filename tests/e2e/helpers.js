@@ -163,6 +163,9 @@ async function startEnv(init = {}) {
         if (!window.__cspExpected) console.error(`Content Security Policy (${e.disposition}): ${e.effectiveDirective} blockiert ${e.blockedURI}`);
       });
       Object.assign(window, vars);
+      // Die Einstellungen im Host-Pult sind eingeklappt; Tests bedienen sie wie aufgeklappt
+      // (das Einklappen selbst prüft hostdesk.test.js mit noOpenSettings)
+      if (!vars.noOpenSettings) document.addEventListener('DOMContentLoaded', () => { const d = document.getElementById('settings'); if (d) d.open = true; });
       if (gamePw && !vars.noGamePw) { try { sessionStorage.setItem('jeopardy.gamePw', gamePw); } catch (e) {} }
       let P;
       Object.defineProperty(window, 'Peer', {

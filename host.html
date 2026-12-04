@@ -20,12 +20,13 @@
           <button class="primary small" type="submit">Spiel eröffnen</button>
           <span class="hint" id="gameGateError" role="alert"></span>
         </form>
-        <div class="room">
+        <div class="room" id="room">
           <span class="label">Raumcode</span>
           <span class="code" id="code">------</span>
           <button class="small primary" id="copy">Link kopieren</button>
           <span class="status-inline" id="peerStatus">verbinde…</span>
           <span class="pill" id="viewers">0 verbunden</span>
+          <button class="small ghost" id="roomToggle" hidden aria-expanded="false">QR-Code zeigen</button>
           <div class="join-line"><button class="qr" id="qr" title="Klicken zum Vergrößern" aria-label="QR-Code vergrößern"></button><div class="link" id="link"></div></div>
         </div>
         <div class="spacer"></div>
@@ -34,6 +35,7 @@
           <button id="r1">Runde 2</button>
         </div>
         <button id="introBtn" title="Kategorien der Runde nacheinander aufdecken">✨ Intro</button>
+        <button id="finishBtn" title="Spiel beenden und Sieger zeigen">🏆 Siegerehrung</button>
       </div>
 
       <section class="host-clue" id="clue">
@@ -70,7 +72,7 @@
           <button class="primary" id="reveal">Antwort aufdecken</button>
           <button class="primary" id="resolveBtn" hidden>Auflösen &amp; Punkte vergeben</button>
           <button id="close">Fertig – zurück zum Board</button>
-          <button id="cancel">Abbrechen (Feld bleibt frei)</button>
+          <button class="quiet" id="cancel">Abbrechen (Feld bleibt frei)</button>
         </div>
       </section>
 
@@ -100,17 +102,15 @@
         <div class="log" id="log"></div>
       </div>
 
-      <div class="panel">
+      <details class="panel settings" id="settings">
+        <summary>Einstellungen</summary>
         <h3>Farbschema</h3>
         <div class="themes" id="themes"></div>
         <h3>Spiel</h3>
         <div class="btn-row">
-          <button class="small primary" id="finishBtn">🏆 Siegerehrung</button>
-          <button class="small" id="soundToggle">🔊 Sounds an</button>
-          <button class="small" id="reactToggle" title="Emoji-Reaktionen der Spieler erlauben oder sperren">😀 Emojis an</button>
+          <button class="small switch" id="soundToggle">🔊 Sounds an</button>
+          <button class="small switch" id="reactToggle" title="Emoji-Reaktionen der Spieler erlauben oder sperren">😀 Emojis an</button>
           <a class="btn small" href="editor.html" target="_blank">Fragen bearbeiten</a>
-          <button class="small ghost" id="resetGame">Spielstand zurücksetzen</button>
-          <button class="small ghost" id="newCode">Neuer Raumcode</button>
         </div>
         <label class="share-row">🎯 Punkte für Richtige, die <b>nicht</b> am Zug sind
           <select id="otherShare"></select>
@@ -132,7 +132,12 @@
             <button class="small ghost" id="turnClear">Entfernen</button>
           </div>
         </details>
-      </div>
+        <h3 class="danger-head">Neu anfangen</h3>
+        <div class="btn-row">
+          <button class="small danger" id="resetGame">Spielstand zurücksetzen</button>
+          <button class="small danger" id="newCode">Neuer Raumcode</button>
+        </div>
+      </details>
     </aside>
   </div>
 

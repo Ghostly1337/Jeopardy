@@ -54,6 +54,19 @@
   }
 
   // ---------- Rendering ----------
+  // Raumcode-Karte: QR-Code und Link braucht man nur beim Beitreten. Läuft das Spiel, klappt sie
+  // auf eine Zeile zusammen; „QR-Code zeigen“ holt sie zurück (z. B. für Nachzügler).
+  let roomOpen = false;
+  function renderRoom() {
+    const started = gameStarted();
+    if (!started) roomOpen = false;
+    $('room').classList.toggle('compact', started && !roomOpen);
+    $('roomToggle').hidden = !started;
+    $('roomToggle').textContent = roomOpen ? 'QR-Code ausblenden' : 'QR-Code zeigen';
+    $('roomToggle').setAttribute('aria-expanded', String(roomOpen));
+  }
+  $('roomToggle').addEventListener('click', () => { roomOpen = !roomOpen; renderRoom(); });
+
   function render() {
     if (typeof renderReactToggle === 'function') renderReactToggle();
     if (typeof renderShare === 'function') renderShare();
@@ -63,6 +76,7 @@
     renderLog();
     renderFinish();
     renderModeUI();
+    renderRoom();
     // Gleiche Daten wie bei den Spielern (inkl. Kategoriename) – sonst bleibt der Titel leer
     J.renderIntro($('intro'), J.publicState(set, state).intro,
       state.round, Array.from({ length: J.ROWS }, (_, row) => J.pointsFor(state.round, row)));
@@ -589,6 +603,17 @@
     });
   }
 
+  // Offenes Menü merken: Die Liste baut sich öfter neu auf (z. B. wenn sich ein Gerät verbindet) –
+  // dabei darf das Menü nicht unter dem Mauszeiger zuklappen.
+  let openMenuPid = null;
+  function closePlayerMenus() {
+    openMenuPid = null;
+    document.querySelectorAll('.pmenu').forEach((m) => { m.hidden = true; });
+    document.querySelectorAll('.pmore').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  }
+  document.addEventListener('click', closePlayerMenus);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePlayerMenus(); });
+
   function renderPlayers() {
     const box = $('players');
     // Tippt der Host gerade eine Punktzahl, darf ein Neuaufbau (z. B. weil sich ein Spieler
@@ -604,6 +629,7 @@
       const name = document.createElement('span');
       name.className = 'pname';
       name.textContent = p.name;
+      name.title = p.name; // sehr lange Namen werden gekürzt – per Tooltip ganz lesbar
       if (linkedPlayers().has(p.id)) {
         const dev = document.createElement('span');
         dev.className = 'device';
@@ -646,9 +672,8 @@
       minus.textContent = '−100';
       minus.addEventListener('click', () => mutate(`${p.name} −100 (manuell)`, () => { p.score -= 100; }));
       const del = document.createElement('button');
-      del.className = 'small ghost';
-      del.textContent = '✕';
-      del.title = isTeam() ? 'Team entfernen' : 'Spieler entfernen';
+      del.className = 'pmenu-item danger-item';
+      del.textContent = isTeam() ? '✕ Team entfernen' : '✕ Spieler entfernen';
       del.addEventListener('click', () => {
         if (confirm(`${p.name} entfernen?`)) {
           mutate(`${p.name} entfernt`, () => {
@@ -659,13 +684,37 @@
       });
       const turnBtn = document.createElement('button');
       const hasTurn = state.turn === p.id;
-      turnBtn.className = 'small turn-btn' + (hasTurn ? ' on' : '');
-      turnBtn.textContent = '🎯';
-      turnBtn.title = hasTurn ? 'Ist am Zug (klicken zum Aufheben)' : 'Ist am Zug setzen';
+      turnBtn.className = 'pmenu-item turn-btn' + (hasTurn ? ' on' : '');
+      turnBtn.textContent = hasTurn ? '🎯 Nicht mehr am Zug' : '🎯 Am Zug setzen';
       turnBtn.addEventListener('click', () =>
         mutate(hasTurn ? 'Niemand am Zug' : `${p.name} ist am Zug`, () => { state.turn = hasTurn ? null : p.id; })
       );
-      btns.append(turnBtn, plus, minus, del);
+      // Selten gebraucht (am Zug setzen, entfernen) → kleines Menü; so bleibt die Zeile kurz
+      // und „Entfernen“ liegt nicht neben „−100“
+      const more = document.createElement('button');
+      more.className = 'small ghost pmore';
+      more.textContent = '⋯';
+      more.title = 'Mehr';
+      more.setAttribute('aria-label', `Mehr zu ${p.name}`);
+      more.setAttribute('aria-haspopup', 'true');
+      more.setAttribute('aria-expanded', 'false');
+      const menu = document.createElement('div');
+      menu.className = 'pmenu';
+      menu.hidden = openMenuPid !== p.id;
+      more.setAttribute('aria-expanded', String(!menu.hidden));
+      menu.append(turnBtn, del);
+      // Klick auf einen Menüpunkt schließt das Menü (vor der Aktion, die neu zeichnet)
+      menu.addEventListener('click', () => { openMenuPid = null; }, true);
+      more.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = menu.hidden;
+        closePlayerMenus();
+        menu.hidden = !open;
+        openMenuPid = open ? p.id : null;
+        more.setAttribute('aria-expanded', String(open));
+      });
+      btns.append(plus, minus, more, menu);
+      if (hasTurn) row.classList.add('has-turn');
       row.append(name, score, btns);
       if (isTeam()) {
         const names = teamMembers().get(p.id) || [];
@@ -697,6 +746,8 @@
   });
   function renderSoundToggle() {
     $('soundToggle').textContent = J.soundOn() ? '🔊 Sounds an' : '🔇 Sounds aus';
+    $('soundToggle').classList.toggle('on', J.soundOn());
+    $('soundToggle').setAttribute('aria-pressed', String(J.soundOn()));
   }
   // Einstellung „Punkte für Richtige, die nicht am Zug sind“ – nach Spielbeginn gesperrt
   function renderShare() {
@@ -718,6 +769,8 @@
   function renderReactToggle() {
     if (!$('reactToggle')) return;
     $('reactToggle').textContent = state.reactionsOff ? '🚫 Emojis aus' : '😀 Emojis an';
+    $('reactToggle').classList.toggle('on', !state.reactionsOff);
+    $('reactToggle').setAttribute('aria-pressed', String(!state.reactionsOff));
   }
   $('reactToggle').addEventListener('click', () => {
     state.reactionsOff = !state.reactionsOff;

@@ -37,7 +37,8 @@ test('Schätzfrage, Reihenfolge und Zoom-Bild', async (t) => {
   await t.test('Editor: Fragenart und Zoom einstellbar', async () => {
     const clue = ed.locator('.ed-cat').nth(0).locator('.ed-clue').first();
     await clue.locator('.ed-kind').selectOption('estimate');
-    assert.equal(await clue.locator('input').nth(0).getAttribute('placeholder'), 'Richtige Zahl, z. B. 330');
+    assert.equal(await clue.locator('.answer-field').getAttribute('placeholder'), 'z. B. 330');
+    assert.equal(await clue.locator('.ed-label:has(.answer-field) > span').textContent(), 'Richtige Zahl');
     await ed.waitForFunction(() => JSON.parse(localStorage.getItem('jeopardy.set')).rounds[0].categories[0].clues[0].kind === 'estimate');
   });
 

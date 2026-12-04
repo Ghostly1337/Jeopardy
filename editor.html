@@ -19,7 +19,7 @@
       <button id="export">Export</button>
       <button id="importBtn" type="button">Import</button>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <button class="ghost" id="reset">Zurücksetzen</button>
+      <button class="danger" id="reset" title="Alle Fragen dieses Sets leeren">Set leeren</button>
       <a class="btn primary" href="host.html">Zum Host-Pult →</a>
     </div>
 
@@ -47,9 +47,12 @@
       <button data-round="0">Runde 1 · 100–500</button>
       <button data-round="1">Runde 2 · 200–1000</button>
     </div>
-    <p class="hint">Oberes Feld: Frage bzw. Hinweis, den die Spieler sehen. Gelbes Feld: Antwort (sehen die Spieler nach dem Aufdecken). Host-Notiz: z. B. „auch richtig: …“ – sieht nur du. Alles wird automatisch gespeichert.</p>
+    <div class="ed-toolbar">
+      <p class="hint">Alles wird automatisch gespeichert.</p>
+      <label class="ed-details-toggle"><input type="checkbox" id="detailsToggle"> Bei allen Fragen „Mehr“ aufklappen</label>
+    </div>
 
-    <div class="ed-grid" id="grid" style="margin-top:16px"></div>
+    <div class="ed-grid" id="grid"></div>
   </main>
   <script src="js/common.js"></script>
   <script src="js/media.js"></script>

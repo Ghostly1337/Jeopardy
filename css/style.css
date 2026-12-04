@@ -1756,3 +1756,44 @@ body:not(.tv) .clue-overlay .score.me .score-name { color: var(--stage-text); }
 [data-theme="hell"] .cell.val { border-color: rgba(0, 0, 0, .16); box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(0, 0, 0, .1); }
 [data-theme="hell"] .cell.val.used { border: 1px dashed rgba(0, 0, 0, .22); box-shadow: none; }
 [data-theme="hell"] .joker { border-color: rgba(0, 0, 0, .2); }
+
+/* ---------- Editor (Paket 5) ----------
+   Pro Frage sind nur Frage, Antwort und Notiz zu sehen – beschriftet. Fragenart, Tipp, Bild und
+   Clip liegen unter „Mehr“; was dort eingestellt ist, steht in der Zeile. Alle sechs Kategorien
+   passen ohne seitliches Scrollen auf einen Laptop. */
+.ed-toolbar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; margin: 10px 0 14px; }
+.ed-toolbar .hint { margin: 0; }
+.ed-details-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.ed-details-toggle input { width: auto; margin: 0; }
+.ed-grid { grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 10px; }
+.ed-cat { padding: 8px; }
+.ed-clue { padding: 9px; }
+.ed-clue .pts { color: var(--muted); font-size: 18px; margin-bottom: 6px; }
+.ed-label { display: block; margin-bottom: 7px; }
+.ed-label > span { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+.ed-label[hidden] { display: none; }
+.ed-clue textarea { min-height: 58px; margin-bottom: 0; }
+.ed-clue input.note-field { margin-top: 0; }
+.ed-opts { margin-bottom: 7px; display: flex; flex-direction: column; gap: 4px; }
+.ed-opts[hidden] { display: none; }
+.ed-opts-head { font-size: 11px; font-weight: 700; color: var(--muted); }
+.ed-opt { display: flex; align-items: center; gap: 6px; }
+.ed-opt-tag { flex: none; width: 20px; text-align: center; font-weight: 800; font-size: 12px; color: var(--muted); }
+.ed-opt.right .ed-opt-tag { color: var(--green); }
+.ed-clue .ed-opt input { background: var(--field); border-color: var(--line-strong); }
+.ed-clue .ed-opt.right input { border-color: color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 6%, var(--field)); }
+.ed-opt-add { align-self: flex-start; }
+.ed-more { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 6px; }
+.ed-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); list-style: none; display: flex; gap: 6px; align-items: baseline; }
+.ed-more > summary::-webkit-details-marker { display: none; }
+.ed-more > summary::before { content: "▸"; flex: none; }
+.ed-more[open] > summary::before { content: "▾"; }
+.ed-more > summary.set { color: var(--text); }
+.ed-more[open] > summary { margin-bottom: 8px; }
+.ed-more .ed-label { margin-bottom: 0; }
+.ed-more .ed-kind, .ed-more .ed-hint select { margin-top: 0; }
+.ed-more .ed-hint { margin-top: 6px; }
+/* Grün markiert nur die Antwort; alle anderen Felder der Karte sind neutral */
+.ed-clue input { border-color: var(--line-strong); background: var(--field); }
+.ed-clue input.answer-field { border-color: color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 6%, var(--field)); }
+.ed-clue input.invalid { border-color: var(--red); }

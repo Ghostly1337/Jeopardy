@@ -265,6 +265,18 @@
     return wrap;
   }
 
+  // „Mehr“ (Fragenart, Tipp, Bild, Clip) ist pro Frage eingeklappt; der Schalter klappt alle auf
+  const DETAILS_KEY = 'jeopardy.editorDetails';
+  let detailsOpen = false;
+  try { detailsOpen = localStorage.getItem(DETAILS_KEY) === '1'; } catch (e) {}
+  const detailsToggle = document.getElementById('detailsToggle');
+  detailsToggle.checked = detailsOpen;
+  detailsToggle.addEventListener('change', () => {
+    detailsOpen = detailsToggle.checked;
+    try { localStorage.setItem(DETAILS_KEY, detailsOpen ? '1' : '0'); } catch (e) {}
+    document.querySelectorAll('.ed-more').forEach((d) => { d.open = detailsOpen; });
+  });
+
   function render() {
     titleEl.value = set.title;
     document.querySelectorAll('.tabs button').forEach((b) =>
@@ -283,42 +295,127 @@
         const box = document.createElement('div');
         box.className = 'ed-clue';
         box.innerHTML = `<div class="pts">${J.pointsFor(round, row)}</div>`;
+        const label = (text, el) => {
+          const l = document.createElement('label');
+          l.className = 'ed-label';
+          const t = document.createElement('span');
+          t.textContent = text;
+          l.append(t, el);
+          return l;
+        };
         const q = document.createElement('textarea');
         q.value = clue.q;
-        q.placeholder = 'Frage / Hinweis';
+        q.placeholder = 'Was die Spieler sehen';
         q.addEventListener('input', () => { clue.q = q.value; persist(); });
         const a = document.createElement('input');
+        a.className = 'answer-field';
         a.value = clue.a;
-        a.placeholder = 'Antwort (nur Host)';
         a.addEventListener('input', () => { clue.a = a.value; persist(); });
         const note = document.createElement('input');
         note.className = 'note-field';
         note.value = clue.note || '';
-        note.placeholder = 'Host-Notiz (optional, nur für dich)';
+        note.placeholder = 'z. B. „auch richtig: …“';
         note.addEventListener('input', () => { clue.note = note.value; persist(); });
-        // Fragenart: normal, Schätzfrage (alle tippen eine Zahl) oder Reihenfolge (alle sortieren)
+        // Fragenart: normal, Schätzfrage (alle tippen eine Zahl), Reihenfolge (alle sortieren), Multiple Choice
         const kind = document.createElement('select');
         kind.className = 'ed-kind';
         kind.innerHTML = '<option value="">Normale Frage</option><option value="estimate">🔢 Schätzfrage</option><option value="order">↕️ Reihenfolge</option><option value="choice">🅰️ Multiple Choice</option>';
         kind.value = clue.kind || '';
-        const hintFor = () => {
-          a.placeholder = clue.kind === 'estimate' ? 'Richtige Zahl, z. B. 330'
-            : clue.kind === 'order' ? 'Richtige Reihenfolge: A | B | C | D'
-              : clue.kind === 'choice' ? 'Richtige zuerst: Richtig | Falsch | Falsch | Falsch' : 'Antwort (nur Host)';
+        const aLabel = label('Antwort', a);
+        const opts = optionFields(clue, a);
+        const hint = hintControls(clue, a);
+        const more = document.createElement('details');
+        more.className = 'ed-more';
+        more.open = detailsOpen;
+        const sum = document.createElement('summary');
+        more.appendChild(sum);
+        // Zusammenfassung: was unter „Mehr“ eingestellt ist, sieht man auch eingeklappt
+        const summarize = () => {
+          const chips = [];
+          const k = { estimate: '🔢 Schätzfrage', order: '↕️ Reihenfolge', choice: '🅰️ Multiple Choice' }[clue.kind];
+          if (k) chips.push(k);
+          if (!clue.kind && J.hintType(clue) !== 'letters') chips.push('💡 ' + (J.HINT_TYPES.find((t) => t.id === J.hintType(clue)) || {}).label);
+          if (clue.img) chips.push(clue.pixel ? '🖼 Bild (verpixelt)' : clue.zoom ? '🖼 Bild (Zoom)' : '🖼 Bild');
+          if (clue.media) chips.push(J.mediaTypeOf(clue) === 'video' ? '🎬 Video' : '🔊 Audio');
+          sum.textContent = chips.length ? 'Mehr · ' + chips.join(' · ') : 'Mehr: Fragenart, Tipp, Bild, Clip';
+          sum.classList.toggle('set', chips.length > 0);
+        };
+        const applyKind = () => {
+          const multi = clue.kind === 'choice' || clue.kind === 'order';
+          aLabel.hidden = multi;
+          opts.el.hidden = !multi;
+          if (multi) opts.draw();
+          aLabel.firstChild.textContent = clue.kind === 'estimate' ? 'Richtige Zahl' : 'Antwort';
+          a.placeholder = clue.kind === 'estimate' ? 'z. B. 330' : 'Sehen die Spieler nach dem Aufdecken';
+          hint.hidden = !!clue.kind; // Joker gibt es nur bei normalen Fragen
+          summarize();
         };
         kind.addEventListener('change', () => {
           if (kind.value) clue.kind = kind.value; else delete clue.kind;
-          hintFor();
+          applyKind();
           persist();
-          box.querySelector('.ed-hint').hidden = !!clue.kind; // Joker gibt es nur bei normalen Fragen
         });
-        hintFor();
-        box.append(q, a, note, kind, hintControls(clue, a), imageControls(clue));
-        if (window.JMedia) box.appendChild(JMedia.editorControls(clue, persist));
+        more.append(label('Fragenart', kind), hint, imageControls(clue));
+        if (window.JMedia) more.appendChild(JMedia.editorControls(clue, persist));
+        // Bild/Clip/Tipp ändern sich in eigenen Bausteinen → Zusammenfassung nach jeder Eingabe auffrischen
+        for (const ev of ['change', 'input', 'click']) more.addEventListener(ev, () => setTimeout(summarize, 0));
+        applyKind();
+        box.append(label('Frage', q), aLabel, opts.el, label('Notiz · nur für dich', note), more);
         col.appendChild(box);
       });
       grid.appendChild(col);
     });
+  }
+
+  // Multiple Choice / Reihenfolge: eine Zeile pro Antwort statt „A | B | C | D“ in einem Feld.
+  // Gespeichert wird weiter als Text mit „|“ (bei Multiple Choice steht die richtige Antwort zuerst).
+  const MAX_OPTS = 6;
+  function optionFields(clue, answerInput) {
+    const el = document.createElement('div');
+    el.className = 'ed-opts';
+    let parts = [];
+    const save = () => {
+      clue.a = parts.map((p) => p.trim()).filter(Boolean).join(' | ');
+      answerInput.value = clue.a;
+      answerInput.dispatchEvent(new Event('input')); // Tipp-Vorschau usw. auffrischen, speichert auch
+    };
+    function draw(reparse = true) {
+      const choice = clue.kind === 'choice';
+      if (reparse) parts = J.orderItems(clue.a);
+      while (parts.length < (choice ? 2 : 4)) parts.push('');
+      el.replaceChildren();
+      const head = document.createElement('span');
+      head.className = 'ed-opts-head';
+      head.textContent = choice ? 'Antworten – die richtige steht oben' : 'Richtige Reihenfolge, von oben nach unten';
+      el.appendChild(head);
+      parts.forEach((text, i) => {
+        const row = document.createElement('div');
+        row.className = 'ed-opt' + (choice && i === 0 ? ' right' : '');
+        const tag = document.createElement('span');
+        tag.className = 'ed-opt-tag';
+        tag.textContent = choice ? (i === 0 ? '✓' : '✗') : String(i + 1);
+        const inp = document.createElement('input');
+        inp.value = text;
+        inp.placeholder = choice ? (i === 0 ? 'Richtige Antwort' : 'Falsche Antwort') : `${i + 1}. Stelle`;
+        inp.addEventListener('input', () => { parts[i] = inp.value.replace(/\|/g, '/'); save(); });
+        row.append(tag, inp);
+        el.appendChild(row);
+      });
+      if (parts.length < MAX_OPTS) {
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'small ghost ed-opt-add';
+        add.textContent = '＋ Antwort';
+        add.addEventListener('click', () => {
+          parts.push(''); // leere Zeile; gespeichert wird sie erst, wenn etwas drinsteht
+          draw(false);
+          const inputs = el.querySelectorAll('input');
+          inputs[inputs.length - 1].focus();
+        });
+        el.appendChild(add);
+      }
+    }
+    return { el, draw };
   }
 
   // Tipp-Art für den 💡-Joker: Auswahl, eigener Text und Vorschau, was der Spieler sieht

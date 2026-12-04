@@ -1831,3 +1831,12 @@ body.tv .score-name { letter-spacing: 0; }
 /* Aufklapp-Zeilen sind Schalter, kein Text: nicht markierbar – sonst markiert ein schneller
    (Doppel-)Klick das Wort und der Browser blendet sein Markier-Menü ein */
 summary, .settings > summary, .ed-more > summary { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+/* Host-Pult und Editor-Leisten sind Bedienoberfläche, kein Lesetext: nichts markierbar, damit ein
+   Doppelklick (z. B. auf „Einstellungen“) nicht die nächste Überschrift markiert und das
+   Markier-Menü des Browsers auslöst. Eingabefelder und der Beitrittslink bleiben markierbar. */
+.side, .topbar, .clue-actions, .judge, .ed-toolbar, .setbar, .ed-more, .ed-label > span, .ed-opts-head {
+  -webkit-user-select: none; user-select: none;
+}
+.side input, .side textarea, .topbar input, .room .link, .setbar input, .ed-more input, .ed-more textarea {
+  -webkit-user-select: text; user-select: text;
+}

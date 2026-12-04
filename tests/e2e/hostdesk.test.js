@@ -29,6 +29,18 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
     assert.equal(await host.$eval('#settings > summary', (e) => getComputedStyle(e).userSelect), 'none');
     await host.dblclick('#settings > summary');
     assert.equal(await host.evaluate(() => String(getSelection())), '');
+    // … auch nicht, wenn die Einstellungen danach offen sind (dann stand „Farbschema“ markiert da)
+    await host.click('#settings > summary');
+    await host.dblclick('#settings > summary');
+    await host.click('#settings > summary', { clickCount: 3 });
+    assert.equal(await host.evaluate(() => String(getSelection())), '');
+    if (!(await host.isVisible('#themes'))) await host.click('#settings > summary');
+    for (const sel of ['#settings h3', '.side .panel h3', '#log']) {
+      await host.dblclick(sel);
+      assert.equal(await host.evaluate(() => String(getSelection())), '', sel);
+    }
+    assert.equal(await host.$eval('#link', (e) => getComputedStyle(e).userSelect), 'text', 'Beitrittslink bleibt markierbar');
+    assert.equal(await host.$eval('#newName', (e) => getComputedStyle(e).userSelect), 'text');
     assert.equal(await host.getAttribute('#soundToggle', 'aria-pressed'), 'true');
     await host.click('#soundToggle');
     assert.equal(await host.getAttribute('#soundToggle', 'aria-pressed'), 'false');

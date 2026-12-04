@@ -54,18 +54,25 @@
   }
 
   // ---------- Rendering ----------
-  // Raumcode-Karte: QR-Code und Link braucht man nur beim Beitreten. Läuft das Spiel, klappt sie
-  // auf eine Zeile zusammen; „QR-Code zeigen“ holt sie zurück (z. B. für Nachzügler).
-  let roomOpen = false;
+  // Raumcode-Karte: QR-Code und Link braucht man nur beim Beitreten. Von selbst ist sie vor
+  // Spielbeginn offen und danach auf eine Zeile eingeklappt; der Knopf schaltet jederzeit um
+  // (die eigene Wahl gilt, bis das Spiel beginnt bzw. zurückgesetzt wird).
+  let roomChoice = null; // null = automatisch, true = offen, false = eingeklappt
+  let roomStarted = null;
   function renderRoom() {
     const started = gameStarted();
-    if (!started) roomOpen = false;
-    $('room').classList.toggle('compact', started && !roomOpen);
-    $('roomToggle').hidden = !started;
-    $('roomToggle').textContent = roomOpen ? 'QR-Code ausblenden' : 'QR-Code zeigen';
-    $('roomToggle').setAttribute('aria-expanded', String(roomOpen));
+    if (roomStarted !== null && started !== roomStarted) roomChoice = null; // Spielbeginn/Zurücksetzen: wieder automatisch
+    roomStarted = started;
+    const open = roomChoice === null ? !started : roomChoice;
+    $('room').classList.toggle('compact', !open);
+    $('roomToggle').hidden = false;
+    $('roomToggle').textContent = open ? 'QR-Code ausblenden' : 'QR-Code zeigen';
+    $('roomToggle').setAttribute('aria-expanded', String(open));
   }
-  $('roomToggle').addEventListener('click', () => { roomOpen = !roomOpen; renderRoom(); });
+  $('roomToggle').addEventListener('click', () => {
+    roomChoice = $('room').classList.contains('compact'); // eingeklappt → öffnen, offen → einklappen
+    renderRoom();
+  });
 
   function render() {
     if (typeof renderReactToggle === 'function') renderReactToggle();

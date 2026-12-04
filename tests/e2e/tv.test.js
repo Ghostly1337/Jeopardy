@@ -48,3 +48,36 @@ test('TV-Ansicht ist groß und passt ohne Scrollen', async (t) => {
   });
   assert.deepEqual(env.allErrors, []);
 });
+
+// Mehr als vier: ab 9 Spielern/Teams wird die Leiste zweireihig – Zahlen laufen nie über,
+// nichts rutscht aus dem Bild, die Tafel bleibt sichtbar.
+test('TV mit vielen Spielern: Punktestand bleibt lesbar', async () => {
+  const names = ['Geist', 'Bene', 'Alexej', 'Cem', 'Jannis', 'Leon', 'Mauritz', 'Dana', 'Ben', 'Emre', 'Niklas', 'Sophie'];
+  const { host, code } = await openHost(env, { names });
+  const tv = await joinPlayer(env, code, { viewport: { width: 1280, height: 720 } });
+  await tv.click('#tvView');
+  const inputs = host.locator('.pscore');
+  for (const [i, v] of [[0, 1500], [1, -1250], [5, 2300]]) { await inputs.nth(i).fill(String(v)); await inputs.nth(i).press('Enter'); }
+  const check = (sel) => tv.evaluate((s) => {
+    const cards = [...document.querySelectorAll(s + ' .score')];
+    const r = cards.map((e) => e.getBoundingClientRect());
+    return {
+      n: cards.length,
+      rows: new Set(r.map((x) => Math.round(x.top))).size,
+      valueOverflow: [...document.querySelectorAll(s + ' .score-value')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+      namesCut: [...document.querySelectorAll(s + ' .score-name')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+      below: r.filter((x) => x.bottom > window.innerHeight + 1 || x.right > window.innerWidth + 1).length,
+    };
+  }, sel);
+  await host.locator('.cell.val').first().click();
+  await tv.waitForSelector('#overlay.show');
+  await tv.waitForTimeout(900);
+  assert.deepEqual(await check('#overlayScores'), { n: 12, rows: 2, valueOverflow: 0, namesCut: 0, below: 0 });
+  await host.click('#cancel');
+  await tv.waitForSelector('#overlay:not(.show)', { state: 'attached' });
+  await tv.waitForTimeout(600);
+  assert.deepEqual(await check('#scores'), { n: 12, rows: 2, valueOverflow: 0, namesCut: 0, below: 0 });
+  const board = await tv.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return b.height > window.innerHeight * 0.55; });
+  assert.ok(board, 'Tafel behält den Großteil der Höhe');
+  assert.deepEqual(env.allErrors, []);
+});

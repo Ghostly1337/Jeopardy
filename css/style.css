@@ -1653,3 +1653,14 @@ body.tv .order-list li, body.tv .est-list li { font-size: clamp(20px, 2.2vw, 44p
 body.tv .est-answer { font-size: clamp(26px, 3.4vw, 64px); }
 body.tv .hint-box { font-size: clamp(20px, 2.4vw, 46px); }
 body.tv .timer.big { width: min(1100px, 80vw); }
+/* Viele Spieler/Teams: ab 7 etwas kleiner, ab 9 zwei Reihen – Namen und Zahlen bleiben ganz lesbar */
+body.tv .scores:has(.score:nth-child(7)) .score-name { font-size: clamp(13px, 1.2vw, 24px); }
+body.tv .scores:has(.score:nth-child(7)) .score-value { font-size: clamp(28px, 3.3vw, 64px); }
+body.tv .scores:has(.score:nth-child(7)) .score { padding: .8vh .6vw .6vh; }
+body.tv .scores:has(.score:nth-child(9)) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, .7vw, 14px); }
+body.tv .scores:has(.score:nth-child(13)) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+body.tv .scores:has(.score:nth-child(9)) .score { max-width: none; display: flex; align-items: baseline; justify-content: space-between; gap: .6vw; padding: .7vh .9vw; text-align: left; }
+body.tv .scores:has(.score:nth-child(9)) .score-name { font-size: clamp(13px, 1.25vw, 24px); flex: 1 1 auto; min-width: 0; }
+body.tv .scores:has(.score:nth-child(9)) .score-value { font-size: clamp(24px, 2.5vw, 50px); flex: none; }
+body.tv .scores:has(.score:nth-child(13)) .score-name { font-size: clamp(12px, 1.05vw, 20px); }
+body.tv .scores:has(.score:nth-child(13)) .score-value { font-size: clamp(20px, 2vw, 40px); }

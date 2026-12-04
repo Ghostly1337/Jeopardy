@@ -64,9 +64,15 @@ test('Host-Pult: eingeklappte Einstellungen, kompakter Raumcode, große Wertung'
   const ben = await joinPlayer(env, code, { pick: 'Ben' });
   await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 2);
 
-  await t.test('Vor Spielbeginn: QR-Code sichtbar; danach eine Zeile, per Knopf wieder da', async () => {
+  await t.test('QR-Code: jederzeit ein- und ausblendbar; nach Spielbeginn von selbst eine Zeile', async () => {
     assert.ok(await host.isVisible('#qr'));
-    assert.ok(await host.isHidden('#roomToggle'));
+    // Auch vor dem ersten Feld (Runde 1) lässt sich der QR-Code ausblenden und wieder zeigen
+    assert.equal(await host.textContent('#roomToggle'), 'QR-Code ausblenden');
+    await host.click('#roomToggle');
+    assert.ok(await host.isHidden('#qr'));
+    assert.equal(await host.textContent('#roomToggle'), 'QR-Code zeigen');
+    await host.click('#roomToggle');
+    assert.ok(await host.isVisible('#qr'));
     await host.locator('.cell.val').first().click();
     await host.waitForSelector('#room.compact');
     assert.ok(await host.isHidden('#qr'));

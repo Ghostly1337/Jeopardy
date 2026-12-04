@@ -38,7 +38,11 @@ test('Alle Seiten: strenge Content-Security-Policy, keine Inline-Skripte', () =>
   }
 });
 
-test('PeerJS liegt lokal und entspricht dem npm-Paket', () => {
-  const vendored = fs.readFileSync(path.join(ROOT, 'vendor', 'peerjs.min.js'));
-  assert.ok(vendored.equals(fs.readFileSync(require.resolve('peerjs/dist/peerjs.min.js'))));
+test('Kein PeerJS mehr: weder Datei noch Einbindung, Verbindungen nur zur eigenen Seite', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'vendor', 'peerjs.min.js')));
+  for (const page of ['index.html', 'host.html', 'player.html', 'editor.html']) {
+    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    assert.ok(!/peerjs/i.test(html), `${page}: PeerJS eingebunden`);
+    assert.match(html, /connect-src 'self';/, `${page}: connect-src nur 'self'`);
+  }
 });

@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-04.2';
+  const APP_VERSION = '2026-12-04.3';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -431,33 +431,6 @@
     });
   }
 
-  // ---------- Verbindungshilfe (TURN) ----------
-  // Standard-Server von PeerJS. Ihr TURN-Server läuft auf Port 3478, den Uni-/Firmennetze oft
-  // sperren. Ein eigener TURN-Zugang über Port 443 kommt durch fast jede Firewall.
-  const DEFAULT_ICE = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  ];
-  const TURN_KEY = 'jeopardy.turn';
-
-  // Prüft und vereinheitlicht einen TURN-Zugang { urls: [...], username, credential }
-  function parseTurn(t) {
-    if (!t || typeof t !== 'object') return null;
-    const list = (Array.isArray(t.urls) ? t.urls : String(t.urls || '').split(/[\s,]+/))
-      .map((u) => String(u).trim())
-      .filter((u) => /^turns?:[^\s]+$/i.test(u));
-    if (!list.length) return null;
-    return { urls: list, username: String(t.username || ''), credential: String(t.credential || '') };
-  }
-  function iceConfig(turn, forceRelay) {
-    const servers = DEFAULT_ICE.slice();
-    const t = parseTurn(turn);
-    if (t) servers.unshift(t); // eigener Server zuerst
-    const config = { iceServers: servers };
-    if (forceRelay) config.iceTransportPolicy = 'relay';
-    return config;
-  }
-  // Für den Beitrittslink: kompakt, URL-sicher, Unicode-fest
   // Import einer Set-Datei: Größe, JSON-Form und Fragearten prüfen, dann normalisieren.
   // Wirft einen Fehler mit verständlicher Meldung; der Inhalt wird nie als Code ausgeführt.
   const MAX_SET_FILE_BYTES = 8 * 1024 * 1024;
@@ -474,38 +447,13 @@
     return normalizeSet(data);
   }
 
-  // Beitrittslink: nur Raumcode (+ TURN-Zugang im #-Teil, der nie an einen Server geht).
-  // Query und Fragment der aktuellen Seite (z. B. Passwörter) werden bewusst nicht übernommen.
-  function joinUrl(href, code, turn) {
+  // Beitrittslink: nur der Raumcode. Query und Fragment der aktuellen Seite (z. B. Passwörter)
+  // werden bewusst nicht übernommen.
+  function joinUrl(href, code) {
     const u = new URL('player.html', href);
     u.search = '?room=' + encodeURIComponent(code);
-    u.hash = turn ? 't=' + encodeTurn(turn) : '';
+    u.hash = '';
     return u.href;
-  }
-  function encodeTurn(t) {
-    t = parseTurn(t);
-    if (!t) return '';
-    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify([t.urls, t.username, t.credential]))));
-    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function decodeTurn(s) {
-    try {
-      const b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
-      const [urls, username, credential] = JSON.parse(decodeURIComponent(escape(atob(b64))));
-      return parseTurn({ urls, username, credential });
-    } catch (e) {
-      return null;
-    }
-  }
-  function loadTurn(key = TURN_KEY) {
-    try { return parseTurn(JSON.parse(localStorage.getItem(key))); } catch (e) { return null; }
-  }
-  function saveTurn(t, key = TURN_KEY) {
-    try {
-      const p = parseTurn(t);
-      if (p) localStorage.setItem(key, JSON.stringify(p)); else localStorage.removeItem(key);
-      return p;
-    } catch (e) { return null; }
   }
 
   // ---------- Spielregeln (reine Funktionen, unit-getestet) ----------
@@ -1219,9 +1167,8 @@
     renderIntro, introCellClass,
     nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, BUZZ_PAUSE_MIN_MS, BUZZ_PAUSE_MAX_MS, SUSPECT_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner,
     clampTeamSize, teamIsFull, teamColor, cleanName,
-    DEFAULT_ICE, parseTurn, iceConfig, encodeTurn, decodeTurn, loadTurn, saveTurn, scoreDelta,
+    scoreDelta,
     fmtMs, awards, REACTIONS, showReaction, reactGate, REACT_MAX, REACT_WINDOW_MS, REACT_GAP_MS, REACT_LOCK_MS, BUZZ_WINDOW_MS: 400,
     // Übers Relay kommen Buzzes ungleichmäßiger an (HTTP statt Direktverbindung) → länger sammeln
-    BUZZ_WINDOW_RELAY_MS: 900,
   };
 })();

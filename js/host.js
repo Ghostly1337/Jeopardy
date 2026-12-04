@@ -190,11 +190,11 @@
     if (!state.players.some((p) => p.id === pid) || (cur.judged || {})[pid]) return;
     // Handy-Zeit gegen die eigene Messung prüfen (gefälschte „101 ms“ werden hochgesetzt)
     const hostMs = buzzOpenedAt && buzzOpenedAt.id === cur.buzz.id ? performance.now() - buzzOpenedAt.t : null;
-    const reaction = J.plausibleReaction(msg.reaction, hostMs, J.netDelay(conn.rtts), J.net.mode === 'relay' ? 900 : 300);
+    const reaction = J.plausibleReaction(msg.reaction, hostMs, J.netDelay(conn.rtts), 300);
     if (reaction == null) return; // unmenschlich schnell = Frühstart, zählt nicht
     if (!pendingBuzz || pendingBuzz.id !== cur.buzz.id) {
       pendingBuzz = { id: cur.buzz.id, entries: new Map() };
-      setTimeout(decideBuzz, window.JEOP_BUZZ_WINDOW_MS || (J.net.mode === 'relay' ? J.BUZZ_WINDOW_RELAY_MS : J.BUZZ_WINDOW_MS));
+      setTimeout(decideBuzz, window.JEOP_BUZZ_WINDOW_MS || J.BUZZ_WINDOW_MS);
     }
     // Pro Spieler/Team zählt die schnellste Reaktion (im Team-Modus kann jedes Mitglied drücken)
     const prev = pendingBuzz.entries.get(pid);
@@ -993,10 +993,7 @@
 
   // ---------- Netzwerk (PeerJS oder Relay, siehe net.js) ----------
   const code = J.roomCode();
-  // Verbindungshilfe: TURN-Zugang wandert im #-Teil des Links mit (wird nicht an Server übertragen)
-  const turn = J.loadTurn();
-  const joinUrl = J.joinUrl(location.href, code, turn);
-  const peerOptions = () => ({ config: J.iceConfig(turn, window.JEOP_FORCE_RELAY) });
+  const joinUrl = J.joinUrl(location.href, code);
   $('code').textContent = code;
   $('link').textContent = joinUrl;
   // QR-Code zum Beitrittslink (offline erzeugt); Klick vergrößert ihn für Handy-Kameras
@@ -1278,17 +1275,12 @@
 
   function startPeer() {
     if (!J.net.available()) {
-      setStatus('PeerJS nicht geladen (offline?)', false);
+      setStatus('Server nicht erreichbar', false);
       return;
     }
-    peer = J.net.createPeer(J.peerId(code), peerOptions());
+    peer = J.net.createPeer(J.peerId(code));
     peer.on('open', () => setStatus('online', true));
     peer.on('connection', (conn) => {
-      // Selbsttest-Verbindung: nur bestätigen, nicht als Spieler zählen
-      if (conn.metadata && conn.metadata.probe) {
-        conn.on('open', () => setTimeout(() => conn.close(), 500));
-        return;
-      }
       // Schutz gegen Verbindungsfluten: mehr als MAX_CONNS gleichzeitige Geräte braucht kein Spiel
       if ([...conns].filter((c) => c.open).length >= MAX_CONNS) { try { conn.close(); } catch (e) {} return; }
       conn.on('open', () => {
@@ -1320,52 +1312,16 @@
         peer.destroy();
         setTimeout(startPeer, 4000);
       } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
-        setStatus('Netzwerkfehler – neuer Versuch…', false);
-        setTimeout(selfCheck, 3000);
+        setStatus('Netzwerkfehler – neuer Versuch…', false); // die Verbindung baut sich selbst neu auf
       } else {
         console.warn('Peer-Fehler', err);
       }
     });
   }
 
-  // ---------- Selbsttest ----------
-  // Handy-Browser frieren Hintergrund-Tabs ein. Dabei kann die Verbindung zum Vermittlungsserver
-  // still abreißen, während die Seite weiter „online“ zeigt – neue Spieler finden den Raum dann
-  // nicht mehr. Deshalb prüft der Host regelmäßig, ob er unter seinem Raumcode erreichbar ist,
-  // und meldet sich sonst neu an (bestehende Spielerverbindungen bleiben dabei bestehen).
-  let probeBusy = false;
-  function reRegister() {
-    if (!peer || peer.destroyed) return startPeer();
-    setStatus('Verbindung wird erneuert…', false);
-    try { if (!peer.disconnected) peer.disconnect(); } catch (e) {}
-    setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 500);
-  }
-  function selfCheck() {
-    // Das Relay erkennt Abbrüche selbst (jede Abfrage geht zum Server), der Selbsttest gilt nur für WebRTC.
-    if (J.net.mode !== 'peer' || !peer || peer.destroyed || probeBusy || typeof Peer === 'undefined') return;
-    if (peer.disconnected) { reRegister(); return; }
-    probeBusy = true;
-    let done = false;
-    const probe = new Peer(peerOptions());
-    const finish = (reachable) => {
-      if (done) return;
-      done = true;
-      probeBusy = false;
-      try { probe.destroy(); } catch (e) {}
-      if (!reachable) reRegister();
-    };
-    probe.on('open', () => {
-      const c = probe.connect(J.peerId(code), { metadata: { probe: true } });
-      c.on('open', () => finish(true));
-    });
-    probe.on('error', (err) => finish(err.type !== 'peer-unavailable'));
-    setTimeout(() => finish(true), 15000); // keine Antwort: lieber nichts tun
-  }
-  setInterval(selfCheck, window.JEOP_SELFCHECK_MS || 20000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { setTimeout(selfCheck, 500); keepAwake(); }
+    if (document.visibilityState === 'visible') keepAwake();
   });
-  window.addEventListener('online', () => setTimeout(selfCheck, 1000));
 
   // Bildschirm am Handy wach halten, solange das Host-Pult offen ist
   let wakeLock = null;
@@ -1379,33 +1335,6 @@
   }
   keepAwake();
   document.addEventListener('click', keepAwake, { once: true });
-
-  // ---------- Verbindungshilfe (TURN) ----------
-  function renderTurnBox() {
-    $('turnState').textContent = turn
-      ? `✓ aktiv (${turn.urls.length} Adresse${turn.urls.length > 1 ? 'n' : ''}) – im Beitrittslink enthalten`
-      : 'nicht eingerichtet';
-    $('turnState').className = 'turn-state ' + (turn ? 'on' : '');
-    if (turn) {
-      $('turnUrls').value = turn.urls.join('\n');
-      $('turnUser').value = turn.username;
-      $('turnPass').value = turn.credential;
-    }
-  }
-  $('turnSave').addEventListener('click', () => {
-    const t = J.parseTurn({ urls: $('turnUrls').value, username: $('turnUser').value, credential: $('turnPass').value });
-    if (!t) { alert('Bitte mindestens eine Adresse eintragen, die mit turn: oder turns: beginnt.'); return; }
-    J.saveTurn(t);
-    location.reload(); // Verbindung mit neuem Zugang neu aufbauen
-  });
-  $('turnClear').addEventListener('click', () => {
-    if (!confirm('Verbindungshilfe entfernen?')) return;
-    J.saveTurn(null);
-    location.reload();
-  });
-  renderTurnBox();
-  // Übers Relay (Vercel) wird keine Verbindungshilfe gebraucht
-  J.net.ready.then((m) => { $('turnBox').hidden = m !== 'peer'; });
 
   window.addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
 

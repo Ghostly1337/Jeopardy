@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; media-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; media-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; form-action 'self'; worker-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jeopardy Host</title>
   <script src="js/theme-init.js"></script>
@@ -117,21 +117,6 @@
         </label>
         <p class="hint" id="otherShareNote"></p>
         <p class="hint">Änderungen im Editor-Tab werden sofort übernommen.</p>
-        <details class="turn-box" id="turnBox">
-          <summary>🛜 Verbindungshilfe <span class="turn-state" id="turnState"></span></summary>
-          <p class="hint">Nötig, wenn Spieler bei „Verbinde mit dem Spiel…“ hängen bleiben, z. B. weil alle im selben Uni- oder Firmen-WLAN sind.
-            Trag hier einen TURN-Zugang ein (z. B. kostenlos von Metered: Adressen, Benutzername, Passwort).
-            Er wird nur in diesem Browser gespeichert und automatisch im Beitrittslink mitgeschickt – danach den Link neu verschicken.</p>
-          <label>TURN-Adressen (eine pro Zeile)
-            <textarea id="turnUrls" rows="3" placeholder="turns:global.relay.metered.ca:443?transport=tcp&#10;turn:global.relay.metered.ca:80"></textarea>
-          </label>
-          <label>Benutzername <input id="turnUser" autocomplete="off"></label>
-          <label>Passwort <input id="turnPass" autocomplete="off"></label>
-          <div class="btn-row">
-            <button class="small primary" id="turnSave">Speichern</button>
-            <button class="small ghost" id="turnClear">Entfernen</button>
-          </div>
-        </details>
         <h3 class="danger-head">Neu anfangen</h3>
         <div class="btn-row">
           <button class="small danger" id="resetGame">Spielstand zurücksetzen</button>
@@ -156,8 +141,6 @@
       <button class="primary" id="finishBack">Zurück zum Spiel</button>
     </div>
   </div>
-
-  <script src="vendor/peerjs.min.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/common.js"></script>

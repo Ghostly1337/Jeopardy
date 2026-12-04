@@ -3,10 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jsQR = require('jsqr');
-const { startEnv, openHost, joinPlayer, HOST_PASSWORD, TRANSPORT } = require('./helpers');
+const { startEnv, openHost, joinPlayer, HOST_PASSWORD } = require('./helpers');
 
 // QR-Anzeige hängt nicht vom Transport ab: einmal (WebRTC-Durchlauf) reicht
-const ONCE = { skip: TRANSPORT !== 'peer' && 'transportunabhängig, läuft im WebRTC-Durchlauf' };
+const ONCE = {};
 
 let env;
 test.before(async () => { env = await startEnv(); });

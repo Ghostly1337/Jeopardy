@@ -1616,3 +1616,40 @@ button.switch.on::after { background: var(--green); opacity: 1; }
 button.danger { background: transparent; border-color: color-mix(in srgb, var(--red) 40%, transparent); color: var(--red); }
 button.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: var(--red); }
 .settings .danger-head { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* ---------- TV-Ansicht (Paket 2) ----------
+   Der Fernseher ist Tafel und Anzeigetafel für den ganzen Raum: alles muss vom Sofa aus lesbar
+   sein. Deshalb füllt die Tafel den Bildschirm, Kategorien und Frage sind deutlich größer und
+   der Punktestand ist eine richtige Leiste statt kleiner Chips. Gilt nur mit body.tv. */
+body.tv .player-page { padding: 60px 2.2vw 1.6vh; gap: 1.6vh; }
+body.tv .board { gap: clamp(6px, .7vw, 14px); grid-template-rows: minmax(0, .9fr) repeat(5, minmax(0, 1fr)); }
+body.tv .cell.cat { font-size: clamp(15px, 1.75vw, 34px); letter-spacing: .2px; line-height: 1.12; padding: .6vh .6vw; min-height: 0; }
+body.tv .cell.val { font-size: clamp(32px, 7vh, 120px); }
+body.tv .turn-banner { font-size: clamp(18px, 1.9vw, 34px); }
+
+/* Punktestand: breite Leiste, Namen und Zahlen groß */
+body.tv .scores { gap: clamp(8px, 1vw, 20px); flex-wrap: nowrap; }
+body.tv .score, body.tv .clue-overlay .score { flex: 1 1 0; min-width: 0; max-width: 22vw; padding: 1vh 1.2vw .8vh; border-radius: 14px; }
+body.tv .score-name { font-size: clamp(14px, 1.45vw, 28px); letter-spacing: .5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.tv .score-value, body.tv .clue-overlay .score-value { font-size: clamp(34px, 4.2vw, 80px); line-height: 1; }
+body.tv .clue-overlay .scores { padding-top: 2vh; width: 100%; align-self: stretch; }
+
+/* Frage: nutzt die Breite des Bildschirms */
+body.tv .clue-overlay { padding: 64px 4vw 2vh; }
+body.tv .clue-meta { font-size: clamp(16px, 1.9vw, 36px); padding: .9vh 1.6vw; margin-bottom: 3.5vh; letter-spacing: 1px; }
+body.tv .clue-text { font-size: clamp(34px, 5.4vw, 104px); line-height: 1.1; max-width: 92vw; }
+body.tv .clue-answer { font-size: clamp(30px, 4.4vw, 84px); margin-top: 4vh; padding: 1.6vh 2.6vw; }
+body.tv .clue-img { max-height: 38vh; }
+body.tv .player-media { max-height: 38vh; }
+
+/* Sonderfragen: Antworten groß, Regeln zurückhaltend */
+body.tv .special-box { width: min(1500px, 90vw); margin-top: 3vh; gap: 1.6vh; }
+body.tv .mc { gap: clamp(8px, 1vw, 18px); }
+body.tv .mc-opt { font-size: clamp(22px, 2.6vw, 52px); padding: 1.6vh 1.6vw; gap: 1.2vw; border-radius: 16px; }
+body.tv .mc-letter { width: 1.9em; height: 1.9em; font-size: .8em; }
+body.tv .mc-who { font-size: clamp(13px, 1.2vw, 22px); padding-left: 0; }
+body.tv .special-status { font-size: clamp(15px, 1.5vw, 28px); font-weight: 600; color: color-mix(in srgb, var(--stage-text) 65%, transparent); }
+body.tv .order-list li, body.tv .est-list li { font-size: clamp(20px, 2.2vw, 44px); padding: 1.2vh 1.4vw; }
+body.tv .est-answer { font-size: clamp(26px, 3.4vw, 64px); }
+body.tv .hint-box { font-size: clamp(20px, 2.4vw, 46px); }
+body.tv .timer.big { width: min(1100px, 80vw); }

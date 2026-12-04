@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-05.1';
+  const APP_VERSION = '2026-12-05.2';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -930,7 +930,8 @@
     return Number.isFinite(n) ? n : 0;
   }
 
-  function renderScores(el, players, turnId) {
+  // meId: eigener Spieler/eigenes Team auf diesem Gerät (wird hervorgehoben)
+  function renderScores(el, players, turnId, meId) {
     if (!players.length) {
       el.innerHTML = '<div class="score-empty">Noch keine Spieler</div>';
       el.__prev = null;
@@ -939,7 +940,7 @@
     const prev = el.__prev || null;
     el.__prev = Object.fromEntries(players.map((p) => [p.id, p.score]));
     el.innerHTML = players.map((p) => `
-      <div class="score${p.id && p.id === turnId ? ' turn' : ''}"${safeColor(p.color) ? ` style="--team:${safeColor(p.color)}"` : ''}>
+      <div class="score${p.id && p.id === turnId ? ' turn' : ''}${p.id && p.id === meId ? ' me' : ''}"${safeColor(p.color) ? ` style="--team:${safeColor(p.color)}"` : ''}>
         <div class="score-name">${safeColor(p.color) ? '<i class="team-dot"></i>' : ''}${escapeHtml(p.name)}</div>
         <div class="score-value ${safeNum(p.score) < 0 ? 'neg' : ''}">${safeNum(p.score)}</div>
         ${scoreDelta(prev, p)}

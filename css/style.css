@@ -1664,3 +1664,50 @@ body.tv .scores:has(.score:nth-child(9)) .score-name { font-size: clamp(13px, 1.
 body.tv .scores:has(.score:nth-child(9)) .score-value { font-size: clamp(24px, 2.5vw, 50px); flex: none; }
 body.tv .scores:has(.score:nth-child(13)) .score-name { font-size: clamp(12px, 1.05vw, 20px); }
 body.tv .scores:has(.score:nth-child(13)) .score-value { font-size: clamp(20px, 2vw, 40px); }
+
+/* ---------- Handy-Ansicht der Spieler (Paket 3) ----------
+   Am Handy liest man die Tafel nur, man tippt sie nicht an. Deshalb liegt sie quer: eine Zeile
+   pro Kategorie mit dem Namen links (ganz lesbar) und den fünf Werten daneben – statt sechs
+   gequetschter Spalten. Nur reine CSS-Umordnung (grid-auto-flow: column), die Felder bleiben dieselben. */
+@media (max-width: 600px) and (orientation: portrait) {
+  body:not(.tv) .player-page .board {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2.3fr) repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  body:not(.tv) .player-page .cell.cat {
+    justify-content: flex-start; text-align: left; min-height: 0; padding: 4px 8px;
+    font-size: clamp(12px, 3.5vw, 16px); line-height: 1.15; letter-spacing: .2px;
+    hyphens: manual; -webkit-hyphens: manual; overflow-wrap: anywhere;
+  }
+  body:not(.tv) .player-page .cell.val { font-size: clamp(17px, 5.2vw, 26px); letter-spacing: 0; padding: 2px; }
+  /* Oben rechts sitzt der Emoji-Knopf: Kategorie-Zeile der Frage macht ihm Platz */
+  body:has(#reactBar:not([hidden])) .clue-overlay .clue-meta { max-width: calc(100% - 104px); text-align: center; }
+  /* Joker: größere Tippflächen, mehr Abstand zum Buzzer (keine Fehltipper) */
+  .joker-bar { margin-top: 14px; gap: 8px; }
+  .joker-row { gap: 8px; }
+  .joker { padding: 10px 12px; font-size: 13px; min-height: 44px; }
+  .joker .joker-icon { font-size: 17px; }
+}
+/* Eigener Punktestand: auf dem eigenen Gerät hervorgehoben (alle Größen außer TV) */
+body:not(.tv) .score.me { background: var(--surface-2); border-color: var(--line-strong); }
+body:not(.tv) .score.me .score-name { color: var(--text); }
+body:not(.tv) .clue-overlay .score.me { background: color-mix(in srgb, var(--stage-text) 14%, transparent); border-color: color-mix(in srgb, var(--stage-text) 40%, transparent); }
+body:not(.tv) .clue-overlay .score.me .score-name { color: var(--stage-text); }
+@media (max-width: 600px) {
+  body:not(.tv) .scores { gap: 6px; }
+  body:not(.tv) .score { min-width: 0; padding: 6px 10px 4px; }
+  body:not(.tv) .score.me { order: -1; padding: 6px 16px 4px; }
+  body:not(.tv) .score.me .score-value, body:not(.tv) .clue-overlay .score.me .score-value { font-size: 30px; }
+  body:not(.tv) .score.me .score-name::before { content: "Du · "; }
+  body:not(.tv) .score.me.turn .score-name::before { content: "🎯 Du · "; }
+}
+/* Viele Spieler am Handy: Leiste lässt sich wischen; „safe“ verhindert, dass der Anfang
+   (der eigene Punktestand) beim Zentrieren links abgeschnitten wird */
+@media (max-width: 600px) {
+  body:not(.tv) .scores, body:not(.tv) .clue-overlay .scores { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
+  body:not(.tv) .scores::-webkit-scrollbar { display: none; }
+  body:not(.tv) .score { flex: none; }
+  body:not(.tv) .clue-overlay .scores { align-self: stretch; max-width: 100%; }
+}

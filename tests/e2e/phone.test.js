@@ -39,10 +39,19 @@ for (const viewport of [{ width: 390, height: 780 }, { width: 360, height: 640 }
       const me = await p.evaluate(() => {
         const el = document.querySelector('#scores .score.me');
         const r = el.getBoundingClientRect();
-        const first = [...document.querySelectorAll('#scores .score')].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
-        return { name: el.querySelector('.score-name').textContent, first: first === el, inView: r.left >= -1 && r.right <= window.innerWidth + 1 };
+        const all = [...document.querySelectorAll('#scores .score')];
+        const pos = (e) => e.getBoundingClientRect();
+        const first = all.slice().sort((a, b) => pos(a).top - pos(b).top || pos(a).left - pos(b).left)[0];
+        return {
+          name: el.querySelector('.score-name').textContent, first: first === el,
+          inView: r.left >= -1 && r.right <= window.innerWidth + 1,
+          // nichts angeschnitten: alle Kärtchen ganz im Bild, kein Name und keine Zahl gekürzt, nichts zum Wischen
+          outside: all.filter((e) => pos(e).left < -1 || pos(e).right > window.innerWidth + 1 || pos(e).bottom > window.innerHeight + 1).length,
+          cut: [...document.querySelectorAll('#scores .score-name, #scores .score-value')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+          scrolls: document.getElementById('scores').scrollWidth > document.getElementById('scores').clientWidth + 1,
+        };
       });
-      assert.deepEqual(me, { name: 'Jonas', first: true, inView: true });
+      assert.deepEqual(me, { name: 'Jonas', first: true, inView: true, outside: 0, cut: 0, scrolls: false });
     });
 
     await t.test('Frage: Joker groß genug, Emoji-Knopf überdeckt die Kategorie-Zeile nicht', async () => {
@@ -59,12 +68,15 @@ for (const viewport of [{ width: 390, height: 780 }, { width: 360, height: 640 }
         const t = document.querySelector('#reactBar .react-toggle');
         const b = t && t.offsetParent ? t.getBoundingClientRect() : null;
         const me = document.querySelector('#overlayScores .score.me').getBoundingClientRect();
+        const cards = [...document.querySelectorAll('#overlayScores .score')].map((e) => e.getBoundingClientRect());
         return {
+          outside: cards.filter((r) => r.left < -1 || r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1).length,
+          cut: [...document.querySelectorAll('#overlayScores .score-name, #overlayScores .score-value')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
           overlap: !!b && !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom),
           meInView: me.left >= -1 && me.right <= window.innerWidth + 1 && me.bottom <= window.innerHeight + 1,
         };
       });
-      assert.deepEqual(o, { overlap: false, meInView: true });
+      assert.deepEqual(o, { outside: 0, cut: 0, overlap: false, meInView: true });
     });
     assert.deepEqual(env.allErrors, []);
     await host.context().close();

@@ -600,9 +600,11 @@ body:has(#reactBar:not([hidden])) .player-page { padding-right: 66px; }
   margin-top: 28px;
 }
 .award {
+  position: relative;
   padding: 14px 12px;
   border-radius: 14px;
-  background: var(--stage-chip);
+  /* deckend, damit fallendes Konfetti den Text nicht durchscheint */
+  background: color-mix(in srgb, var(--stage-text) 7%, var(--stage-2));
   border: 1px solid var(--stage-line);
   animation: clueIn .5s var(--d, 1s) cubic-bezier(.2, .8, .2, 1) both;
 }
@@ -734,7 +736,9 @@ body:has(#reactBar:not([hidden])) .player-page { padding-right: 66px; }
 .pod-winner { font-family: var(--display); font-size: clamp(44px, 9vw, 110px); line-height: 1; margin: 8px 0 5vh; letter-spacing: 1px; }
 .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(6px, 1.5vw, 16px); align-items: end; }
 .pod-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.pod-names { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.pod-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .6em; width: 100%; }
+/* Gleichstand: mehrere Namen auf einer Stufe nebeneinander und etwas kleiner, statt hoch gestapelt */
+.pod-names:has(.pod-name:nth-child(2)) .pod-name { font-size: clamp(13px, 1.6vw, 22px); max-width: 100%; }
 .pod-name { font-weight: 800; font-size: clamp(14px, 2vw, 26px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pod-score { font-family: var(--display); font-size: clamp(22px, 3vw, 40px); color: var(--accent); line-height: 1; }
 .pod-block {
@@ -763,7 +767,7 @@ body:has(#reactBar:not([hidden])) .player-page { padding-right: 66px; }
   gap: 6px;
   text-align: left;
 }
-.pod-rest div { display: flex; gap: 10px; padding: 8px 14px; border-radius: 10px; background: var(--stage-chip); }
+.pod-rest div { display: flex; gap: 10px; padding: 8px 14px; border-radius: 10px; background: color-mix(in srgb, var(--stage-text) 7%, var(--stage-2)); }
 .pod-rest span { color: color-mix(in srgb, var(--stage-text) 60%, transparent); min-width: 2ch; }
 .pod-rest b { margin-left: auto; }
 .confetti {
@@ -1059,6 +1063,8 @@ body:has(#reactBar:not([hidden])) .player-page { padding-right: 66px; }
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }
 .host-clue.show { display: block; animation: clueIn .3s cubic-bezier(.2, .8, .2, 1); }
+/* Offene Frage ersetzt die Tafel, statt sie nach unten aus dem Bild zu schieben */
+main:has(> .host-clue.show) > :is(.board, .turn-banner, .hint) { display: none; }
 .host-clue .meta {
   color: var(--accent);
   font-weight: 700;
@@ -1405,6 +1411,9 @@ body.tv .buzz-area, body.tv .react-bar { display: none !important; }
 .joker .joker-icon { font-size: 22px; }
 .joker.armed { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px var(--ring); }
 .joker:disabled { opacity: .35; }
+/* Kann man gerade keinen Joker nutzen (z. B. nicht am Zug), tritt die Leiste zurück, bleibt aber lesbar:
+   man sieht weiter, welche Joker schon verbraucht sind. */
+.joker-row:not(:has(.joker:enabled)) .joker:disabled { opacity: .28; }
 .joker.used { opacity: .25; text-decoration: line-through; }
 .joker-active, .joker-targets {
   padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px;
@@ -1682,6 +1691,19 @@ body.tv .scores:has(.score:nth-child(13)) .score-value { font-size: clamp(20px, 
     hyphens: manual; -webkit-hyphens: manual; overflow-wrap: anywhere;
   }
   body:not(.tv) .player-page .cell.val { font-size: clamp(17px, 5.2vw, 26px); letter-spacing: 0; padding: 2px; }
+  /* Host-Pult am Handy: dieselbe quer liegende Tafel (sonst wird „KATEGO-RIE“ getrennt) */
+  body.host .board {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, auto);
+    grid-template-columns: minmax(0, 2.3fr) repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  body.host .cell.cat {
+    justify-content: flex-start; text-align: left; min-height: 52px; padding: 4px 8px;
+    font-size: clamp(12px, 3.5vw, 16px); line-height: 1.15; letter-spacing: .2px;
+    hyphens: manual; -webkit-hyphens: manual; overflow-wrap: anywhere;
+  }
+  body.host .cell.val { min-height: 52px; font-size: clamp(17px, 5.2vw, 26px); letter-spacing: 0; padding: 2px; }
   /* Oben rechts sitzt der Emoji-Knopf: Kategorie-Zeile der Frage macht ihm Platz */
   body:has(#reactBar:not([hidden])) .clue-overlay .clue-meta { max-width: calc(100% - 104px); text-align: center; }
   /* Joker: größere Tippflächen, mehr Abstand zum Buzzer (keine Fehltipper) */
@@ -1772,6 +1794,8 @@ body:not(.tv) .clue-overlay .score.me .score-name { color: var(--stage-text); }
 .ed-label { display: block; margin-bottom: 7px; }
 .ed-label > span { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
 .ed-label[hidden] { display: none; }
+/* Kompakte Fragen: Beschriftung nur für Screenreader, das Feld erklärt sich über Platzhalter und Position */
+.ed-clue.compact .ed-label.std > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ed-clue textarea { min-height: 58px; margin-bottom: 0; }
 .ed-clue input.note-field { margin-top: 0; }
 .ed-opts { margin-bottom: 7px; display: flex; flex-direction: column; gap: 4px; }
@@ -1840,3 +1864,24 @@ summary, .settings > summary, .ed-more > summary { -webkit-user-select: none; us
 .side input, .side textarea, .topbar input, .room .link, .setbar input, .ed-more input, .ed-more textarea {
   -webkit-user-select: text; user-select: text;
 }
+
+/* Siegerehrung auf dem Fernseher: Bühne nutzt die ganze Fläche, Auszeichnungen vom Sofa aus lesbar */
+body.tv .finish-inner { max-width: min(1600px, 90vw); }
+body.tv .pod-title { font-size: clamp(16px, 1.5vw, 28px); }
+body.tv .pod-winner { font-size: clamp(64px, 10vh, 160px); margin-bottom: 4vh; }
+body.tv .podium { gap: 1.6vw; padding: 0 6vw; }
+body.tv .pod-name { font-size: clamp(22px, 2.4vw, 46px); }
+body.tv .pod-names:has(.pod-name:nth-child(2)) .pod-name { font-size: clamp(18px, 1.8vw, 34px); }
+body.tv .pod-score { font-size: clamp(32px, 3.6vw, 68px); }
+body.tv .p1 .pod-block { height: 30vh; }
+body.tv .p2 .pod-block { height: 22vh; }
+body.tv .p3 .pod-block { height: 15vh; }
+body.tv .pod-block { font-size: clamp(56px, 7vw, 120px); }
+body.tv .awards { grid-template-columns: repeat(auto-fit, minmax(16vw, 1fr)); gap: 1vw; margin-top: 4vh; }
+body.tv .award { padding: 1.6vh 1vw; border-radius: 18px; }
+body.tv .award-icon { font-size: clamp(30px, 2.6vw, 52px); }
+body.tv .award-title { font-size: clamp(13px, 1vw, 20px); }
+body.tv .award-name { font-size: clamp(20px, 1.8vw, 36px); }
+body.tv .award-value { font-size: clamp(14px, 1.15vw, 22px); }
+body.tv .pod-rest { max-width: 40vw; }
+body.tv .pod-rest div { font-size: clamp(16px, 1.4vw, 28px); padding: 1vh 1.2vw; }

@@ -293,11 +293,12 @@
       col.appendChild(name);
       cat.clues.forEach((clue, row) => {
         const box = document.createElement('div');
-        box.className = 'ed-clue';
+        // Ab der zweiten Frage einer Kategorie stehen „Frage“ und „Notiz“ nicht mehr sichtbar über jedem Feld
+        box.className = 'ed-clue' + (row > 0 ? ' compact' : '');
         box.innerHTML = `<div class="pts">${J.pointsFor(round, row)}</div>`;
-        const label = (text, el) => {
+        const label = (text, el, std) => {
           const l = document.createElement('label');
-          l.className = 'ed-label';
+          l.className = 'ed-label' + (std ? ' std' : '');
           const t = document.createElement('span');
           t.textContent = text;
           l.append(t, el);
@@ -314,7 +315,7 @@
         const note = document.createElement('input');
         note.className = 'note-field';
         note.value = clue.note || '';
-        note.placeholder = 'z. B. „auch richtig: …“';
+        note.placeholder = 'Notiz für dich, z. B. „auch richtig: …“';
         note.addEventListener('input', () => { clue.note = note.value; persist(); });
         // Fragenart: normal, Schätzfrage (alle tippen eine Zahl), Reihenfolge (alle sortieren), Multiple Choice
         const kind = document.createElement('select');
@@ -360,7 +361,7 @@
         // Bild/Clip/Tipp ändern sich in eigenen Bausteinen → Zusammenfassung nach jeder Eingabe auffrischen
         for (const ev of ['change', 'input', 'click']) more.addEventListener(ev, () => setTimeout(summarize, 0));
         applyKind();
-        box.append(label('Frage', q), aLabel, opts.el, label('Notiz · nur für dich', note), more);
+        box.append(label('Frage', q, true), aLabel, opts.el, label('Notiz · nur für dich', note, true), more);
         col.appendChild(box);
       });
       grid.appendChild(col);

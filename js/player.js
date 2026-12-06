@@ -448,13 +448,29 @@
     el.__t = setTimeout(() => el.classList.remove('go'), 1700);
   }
 
+  function hideBigShow() {
+    const el = $('buzzShow');
+    clearTimeout(el.__t);
+    el.classList.remove('go');
+  }
+
   // TV-Ansicht: wer buzzert, erscheint kurz groß
   let lastBuzzShown = null;
   function buzzShow(cur, clueKey, s) {
     const buzz = cur.buzz || {};
-    if (me !== 'tv' || !buzz.winner || (cur.judged || {})[buzz.winner]) return;
+    if (me !== 'tv') return;
+    // Sobald der Host bewertet, macht die Einblendung Platz für die Antwort
+    const shownHere = lastBuzzShown && lastBuzzShown.startsWith(clueKey + ':') && !lastBuzzShown.endsWith(':bewertet');
+    if (!buzz.winner || cur.revealed) {
+      if (shownHere) { hideBigShow(); lastBuzzShown += ':bewertet'; }
+      return;
+    }
     const key = clueKey + ':' + (buzz.id || '') + ':' + buzz.winner;
-    if (key === lastBuzzShown) return;
+    if ((cur.judged || {})[buzz.winner]) {
+      if (lastBuzzShown === key) { hideBigShow(); lastBuzzShown = key + ':bewertet'; }
+      return;
+    }
+    if (key === lastBuzzShown || key + ':bewertet' === lastBuzzShown) return;
     lastBuzzShown = key;
     const p = s.players.find((x) => x.id === buzz.winner);
     const name = s.mode === 'team' && buzz.winnerName ? `${buzz.winnerName} (${p ? p.name : '?'})` : (p ? p.name : '?');

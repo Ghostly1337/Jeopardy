@@ -1,6 +1,6 @@
-// Strengere Content-Security-Policy im Test-Modus (Report-Only): Ein Spiel mit Bild-, Audio- und
-// Videofragen (https-Links und hochgeladene data:-Dateien) darf keinen einzigen Verstoß melden.
-// Gegenprobe: Etwas wirklich Verbotenes wird gemeldet – der Header ist also aktiv.
+// Scharfe Content-Security-Policy (Header): Ein Spiel mit Bild-, Audio- und Videofragen
+// (https-Links und hochgeladene data:-Dateien) darf keinen einzigen Verstoß auslösen.
+// Gegenprobe: Etwas wirklich Verbotenes wird blockiert und gemeldet – der Header ist also aktiv.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startEnv, openHost, joinPlayer, TEST_PNG } = require('./helpers');
@@ -65,20 +65,23 @@ test('Spiel mit Bild-, Audio- und Videofragen: keine CSP-Meldung', async (t) => 
     assert.deepEqual(await violations(anna), []);
   });
 
-  await t.test('Gegenprobe: Verbotenes wird im Test-Modus gemeldet, nicht blockiert', async () => {
-    const r = await anna.evaluate(() => new Promise((resolve) => {
+  await t.test('Gegenprobe: Verbotenes wird blockiert und gemeldet', async () => {
+    await anna.context().route('http://unsicher.example/**', (r) => r.fulfill({ body: TEST_PNG, contentType: 'image/png' }));
+    const { r, loaded } = await anna.evaluate(() => new Promise((resolve) => {
       window.__cspExpected = true;
       const before = (window.__csp || []).length;
       const img = document.createElement('img');
-      img.src = 'http://unsicher.example/bild.png'; // http statt https: nur von der Report-Only-Regel erfasst
+      img.src = 'http://unsicher.example/bild.png'; // http statt https: verboten
       document.body.append(img);
       setTimeout(() => {
         window.__cspExpected = false;
+        const loaded = img.naturalWidth > 0;
         img.remove();
-        resolve((window.__csp || []).slice(before));
+        resolve({ r: (window.__csp || []).slice(before), loaded });
       }, 500);
     }));
-    assert.ok(r.some((v) => v.disposition === 'report' && v.directive === 'img-src'), JSON.stringify(r));
+    assert.ok(r.some((v) => v.disposition === 'enforce' && v.directive === 'img-src'), JSON.stringify(r));
+    assert.equal(loaded, false, 'Bild wurde blockiert');
     // Die Meldung per report-uri kommt auch am Server an …
     for (let i = 0; i < 50 && !env.cspReports.some((x) => x.includes('unsicher.example')); i++) await anna.waitForTimeout(100);
     assert.ok(env.cspReports.some((x) => x.includes('unsicher.example')), JSON.stringify(env.cspReports));

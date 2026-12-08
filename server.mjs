@@ -23,7 +23,8 @@ import { createHub, WS_LIMITS } from './lib/ws-hub.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
-// Strengere CSP zunächst nur im Test-Modus (Report-Only): Verstöße werden gemeldet, nicht blockiert.
+// Strenge CSP als Header, scharf geschaltet (vorher einige Tage Report-Only ohne Meldungen).
+// Verstöße werden blockiert und weiterhin per report-uri ins Server-Log gemeldet.
 // Ausnahmen: Fragen laden Bilder/Audio/Video von https-Links oder als data:/blob:;
 // Inline-Styles für Teamfarben/Animationen. Skripte und Verbindungen nur zur eigenen Seite.
 export const CSP_STRICT = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -37,8 +38,7 @@ export const SECURITY_HEADERS = {
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-robots-tag': 'noindex',
   'x-frame-options': 'DENY',
-  'content-security-policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
-  'content-security-policy-report-only': `${CSP_STRICT}; report-uri ${CSP_REPORT_PATH}`,
+  'content-security-policy': `${CSP_STRICT}; report-uri ${CSP_REPORT_PATH}`,
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
   'cross-origin-opener-policy': 'same-origin',
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
@@ -138,7 +138,7 @@ export function logCspReport(text, headers, now = Date.now(), log = console.warn
   if (!r || typeof r !== 'object') return false;
   const ua = String((headers && headers.get && headers.get('user-agent')) || '');
   const device = /Mobile|Android|iPhone|iPad/.test(ua) ? 'Handy' : 'PC';
-  log(`CSP-Verstoß (Test-Modus): ${cspShort(r['effective-directive'] || r['violated-directive'])} ` +
+  log(`CSP-Verstoß (blockiert): ${cspShort(r['effective-directive'] || r['violated-directive'])} ` +
     `blockiert=${cspShort(r['blocked-uri'])} seite=${cspShort(r['document-uri'])} quelle=${cspShort(r['source-file'])}:${Number(r['line-number']) || 0} gerät=${device}`);
   return true;
 }

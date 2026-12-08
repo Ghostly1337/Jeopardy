@@ -101,15 +101,16 @@ test('WebSocket nur mit Login-Cookie und von der eigenen Seite', async () => {
   ws.close();
 });
 
-test('Strengere CSP im Test-Modus: Report-Only-Header auf allen Seiten, bestehende CSP unverändert', async () => {
+test('Scharfe CSP: Header mit Meldeadresse auf allen Seiten, kein Report-Only mehr', async () => {
   const { CSP_STRICT } = await import('../../server.mjs');
   for (const p of ['/host.html', '/player.html', '/editor.html', '/index.html', '/js/net.js']) {
     const res = await get(p, { cookie });
-    assert.equal(res.headers.get('content-security-policy'), "frame-ancestors 'none'; object-src 'none'; base-uri 'none'", p);
-    assert.equal(res.headers.get('content-security-policy-report-only'), `${CSP_STRICT}; report-uri /api/csp-report`, p);
+    assert.equal(res.headers.get('content-security-policy'), `${CSP_STRICT}; report-uri /api/csp-report`, p);
+    assert.equal(res.headers.get('content-security-policy-report-only'), null, p);
   }
   assert.match(CSP_STRICT, /script-src 'self';/);
   assert.doesNotMatch(CSP_STRICT, /script-src[^;]*(unsafe|https:|\*)/, 'Skripte nur von der eigenen Seite');
+  for (const d of ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'"]) assert.ok(CSP_STRICT.includes(d), d);
 });
 
 test('CSP-Meldungen: nur angemeldet, nur POST, landen gekürzt und ohne Query im Log', async () => {

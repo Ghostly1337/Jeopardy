@@ -50,10 +50,10 @@ async function startEnv(init = {}) {
     res.end(JSON.stringify(json));
   };
 
-  // Dieselbe strengere CSP im Test-Modus (Report-Only) wie server.mjs.
+  // Dieselbe scharfe CSP wie server.mjs (blockiert und meldet).
   // Gemeldete Verstöße (report-uri) landen in cspReports und lassen die Tests fehlschlagen.
   const { CSP_STRICT, CSP_REPORT_PATH, attachWs } = await import('../../server.mjs');
-  const cspReportOnly = CSP_STRICT + '; report-uri ' + CSP_REPORT_PATH;
+  const cspHeader = CSP_STRICT + '; report-uri ' + CSP_REPORT_PATH;
   const cspReports = [];
 
   const web = http.createServer(async (req, res) => {
@@ -80,7 +80,7 @@ async function startEnv(init = {}) {
     }
     res.writeHead(200, {
       'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-      ...(file.endsWith('.html') ? { 'content-security-policy-report-only': cspReportOnly } : {}),
+      ...(file.endsWith('.html') ? { 'content-security-policy': cspHeader } : {}),
     });
     fs.createReadStream(file).pipe(res);
   });
@@ -98,7 +98,7 @@ async function startEnv(init = {}) {
     const ctx = await browser.newContext({ viewport });
     await ctx.route('https://img.example.com/**', (r) => r.fulfill({ body: TEST_PNG, contentType: 'image/png' }));
     await ctx.addInitScript(([vars, gamePw]) => {
-      // Jeder CSP-Verstoß (auch im Test-Modus „report“) landet in der Konsole → zählt als Fehler
+      // Jeder CSP-Verstoß landet in der Konsole → zählt als Fehler
       document.addEventListener('securitypolicyviolation', (e) => {
         (window.__csp = window.__csp || []).push({ disposition: e.disposition, directive: e.effectiveDirective, blocked: e.blockedURI });
         if (!window.__cspExpected) console.error(`Content Security Policy (${e.disposition}): ${e.effectiveDirective} blockiert ${e.blockedURI}`);

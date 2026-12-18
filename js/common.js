@@ -1000,50 +1000,73 @@
     return Number.isFinite(n) ? n : 0;
   }
 
+  // Wie lange „+400“ schwebt und die Kachel leuchtet (ms); passt zu .delta in style.css
+  const SCORE_FX_MS = 1800;
+  const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   // meId: eigener Spieler/eigenes Team auf diesem Gerät (wird hervorgehoben)
   function renderScores(el, players, turnId, meId) {
     if (!players.length) {
       el.innerHTML = '<div class="score-empty">Noch keine Spieler</div>';
       el.__prev = null;
+      el.__fx = null;
       return;
     }
     const prev = el.__prev || null;
+    const now = performance.now();
+    // Laufende Effekte je Spieler: überleben das nächste Update (z. B. zweite Bewertung kurz danach)
+    const fx = {};
+    for (const [id, f] of Object.entries(el.__fx || {})) if (now - f.t0 < SCORE_FX_MS) fx[id] = f;
+    for (const p of players) {
+      const to = safeNum(p.score);
+      if (!prev || !(p.id in prev) || safeNum(prev[p.id]) === to) continue;
+      const run = fx[p.id];
+      const from = run ? shownValue(run, now) : safeNum(prev[p.id]);
+      fx[p.id] = { from, to, d: to - safeNum(prev[p.id]), t0: now };
+    }
     el.__prev = Object.fromEntries(players.map((p) => [p.id, p.score]));
+    el.__fx = fx;
     el.innerHTML = players.map((p) => `
       <div class="score${p.id && p.id === turnId ? ' turn' : ''}${p.id && p.id === meId ? ' me' : ''}"${safeColor(p.color) ? ` style="--team:${safeColor(p.color)}"` : ''}>
         <div class="score-name">${safeColor(p.color) ? '<i class="team-dot"></i>' : ''}${escapeHtml(p.name)}</div>
         <div class="score-value ${safeNum(p.score) < 0 ? 'neg' : ''}">${safeNum(p.score)}</div>
-        ${scoreDelta(prev, p)}
       </div>`).join('');
-    // Geänderte Punkte: Kachel leuchtet grün/rot auf, Zahl rollt vom alten zum neuen Wert
-    if (!prev) return;
+    // Geänderte Punkte: Kachel leuchtet grün/rot auf, „+400“ steigt auf bzw. „−400“ sinkt ab,
+    // die Zahl rollt vom alten zum neuen Wert. Ein neues Update setzt die Effekte an der
+    // Stelle fort, an der sie gerade waren (negative animation-delay), statt sie abzuschneiden.
     el.querySelectorAll('.score').forEach((tile, i) => {
-      const p = players[i];
-      if (!(p.id in prev) || prev[p.id] === p.score) return;
-      tile.classList.add(p.score > prev[p.id] ? 'fx-up' : 'fx-down');
-      countUp(tile.querySelector('.score-value'), prev[p.id], p.score);
+      const f = fx[players[i].id];
+      if (!f) return;
+      const delay = -(now - f.t0) + 'ms';
+      tile.classList.add(f.d > 0 ? 'fx-up' : 'fx-down');
+      tile.style.animationDelay = delay;
+      const span = document.createElement('span');
+      span.className = 'delta ' + (f.d > 0 ? 'pos' : 'neg');
+      span.textContent = (f.d > 0 ? '+' : '−') + Math.abs(f.d);
+      span.style.animationDelay = delay;
+      tile.appendChild(span);
+      countUp(tile.querySelector('.score-value'), f);
     });
   }
-  function countUp(node, from, to) {
-    const dur = window.JEOP_COUNT_MS != null ? window.JEOP_COUNT_MS : 700;
-    if (!dur || typeof requestAnimationFrame !== 'function') return;
-    const t0 = performance.now();
-    node.textContent = from;
+  // Angezeigter Zwischenwert beim Hochzählen (ease-out)
+  function countDur() {
+    if (reducedMotion()) return 0;
+    return window.JEOP_COUNT_MS != null ? window.JEOP_COUNT_MS : 700;
+  }
+  function shownValue(f, now) {
+    const dur = countDur();
+    const k = dur ? Math.min(1, Math.max(0, (now - f.t0) / dur)) : 1;
+    return Math.round(f.from + (f.to - f.from) * (1 - Math.pow(1 - k, 3)));
+  }
+  function countUp(node, f) {
+    if (!countDur() || typeof requestAnimationFrame !== 'function') return;
     (function step(now) {
-      if (!node.isConnected) return; // inzwischen neu gezeichnet
-      const k = Math.min(1, (now - t0) / dur);
-      node.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) requestAnimationFrame(step);
-    })(t0);
+      if (!node.isConnected) return; // inzwischen neu gezeichnet, der neue Knoten zählt weiter
+      node.textContent = shownValue(f, now);
+      if (now - f.t0 < countDur()) requestAnimationFrame(step);
+      else node.textContent = f.to;
+    })(performance.now());
   }
-  // „+500“ / „−250“ fliegt kurz über die Kachel, wenn sich die Punkte geändert haben
-  function scoreDelta(prev, p) {
-    if (!prev || !(p.id in prev)) return '';
-    const d = safeNum(p.score) - safeNum(prev[p.id]);
-    if (!d) return '';
-    return `<span class="delta ${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`;
-  }
-
   // ---------- Runden-Intro ----------
   // Großes Overlay: erst „Runde X“, dann jede Kategorie einzeln
   function renderIntro(el, intro, round, values) {
@@ -1239,7 +1262,6 @@
     renderIntro, introCellClass,
     nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, BUZZ_PAUSE_MIN_MS, BUZZ_PAUSE_MAX_MS, SUSPECT_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner, buzzRanking, fmtGap, buzzWindow,
     clampTeamSize, teamIsFull, teamColor, cleanName,
-    scoreDelta,
     fmtMs, awards, REACTIONS, showReaction, reactGate, REACT_MAX, REACT_WINDOW_MS, REACT_GAP_MS, REACT_LOCK_MS, BUZZ_WINDOW_MS: 400,
     // Übers Relay kommen Buzzes ungleichmäßiger an (HTTP statt Direktverbindung) → länger sammeln
   };

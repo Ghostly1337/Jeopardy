@@ -25,6 +25,8 @@ test('Am Zug, Lösung und Beschriftung nutzen nicht mehr die Akzentfarbe', async
   await host.locator('.cell.val').first().click();
   await host.locator('.jrow').nth(0).locator('.green').click(); // Anna richtig → Antwort sichtbar
   await p.waitForFunction(() => document.getElementById('a').textContent !== '');
+  // Grünes Aufleuchten der Punktekachel (läuft über Updates hinweg weiter) erst abklingen lassen
+  await p.waitForFunction(() => !document.getAnimations().some((a) => /^tile(Up|Down)$/.test(a.animationName) && a.playState === 'running'));
   for (const theme of ['nacht', 'graphit', 'hell']) {
     await host.click(`#themes [data-theme="${theme}"], #themes button:has-text("${theme[0].toUpperCase() + theme.slice(1)}")`);
     await p.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);

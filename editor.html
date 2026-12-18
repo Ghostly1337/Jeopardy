@@ -48,12 +48,52 @@
       <button data-round="1">Runde 2 · 200–1000</button>
     </div>
     <div class="ed-toolbar">
-      <p class="hint">Alles wird automatisch gespeichert.</p>
-      <label class="ed-details-toggle"><input type="checkbox" id="detailsToggle"> Bei allen Fragen „Mehr“ aufklappen</label>
+      <div class="ed-toolbar-left">
+        <div class="seg ed-view" role="group" aria-label="Ansicht">
+          <button type="button" id="viewEdit">Bearbeiten</button>
+          <button type="button" id="viewBoard">Board</button>
+        </div>
+        <button type="button" class="small" id="checkBtn">Prüfen</button>
+        <p class="hint" id="edHint">Alles wird automatisch gespeichert.</p>
+      </div>
+      <label class="ed-details-toggle" id="detailsLabel"><input type="checkbox" id="detailsToggle"> Bei allen Fragen „Mehr“ aufklappen</label>
     </div>
 
+    <section class="ed-report" id="report" hidden aria-live="polite">
+      <div class="ed-report-head">
+        <b>Prüfbericht</b>
+        <span class="ed-report-counts" id="reportCounts"></span>
+        <span class="spacer"></span>
+        <button type="button" class="small ghost" id="reportClose">Ausblenden</button>
+      </div>
+      <ul class="ed-report-list" id="reportList"></ul>
+    </section>
+
     <div class="ed-grid" id="grid"></div>
+    <div class="ed-boardview" id="boardView" hidden>
+      <div class="board ed-board" id="edBoard"></div>
+      <aside class="ed-drawer" id="drawer"></aside>
+    </div>
   </main>
+
+  <dialog class="ed-preview" id="preview" aria-label="Vorschau">
+    <div class="ed-preview-bar">
+      <b id="pvTitle"></b>
+      <div class="seg" role="group" aria-label="Lösung">
+        <button type="button" id="pvQuestion">Frage</button>
+        <button type="button" id="pvSolution">Mit Lösung</button>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="small ghost" id="pvPrev">‹ Vorige</button>
+      <button type="button" class="small ghost" id="pvNext">Nächste ›</button>
+      <button type="button" class="small" id="pvClose">Schließen</button>
+    </div>
+    <div class="ed-preview-body">
+      <figure class="ed-pv-tv"><figcaption>TV / Host-Bildschirm</figcaption><div class="ed-stage" id="pvTv"></div></figure>
+      <figure class="ed-pv-phone"><figcaption>Handy der Spieler</figcaption><div class="ed-stage phone" id="pvPhone"></div></figure>
+    </div>
+    <p class="ed-pv-note" id="pvNote"></p>
+  </dialog>
   <script src="js/common.js"></script>
   <script src="js/media.js"></script>
   <script src="js/sets.js"></script>

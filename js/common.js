@@ -447,6 +447,55 @@
     return normalizeSet(data);
   }
 
+  // Prüfbericht für den Editor: findet leere Felder, kaputte Sonderfragen und typische Fehler
+  // beim Fragenschreiben (Notiz ohne „Lösung:“, Antwort steht in der Frage, doppelte Antworten).
+  // Liefert [{ round, cat, row, level: 'bad' | 'warn', msg }]; row -1 = Kategoriename.
+  // Feld ist noch leer oder hat nur den Platzhalter aus defaultSet („Frage für 300“ / „Antwort“)
+  function isBlankClue(cl, round, row) {
+    const q = String(cl.q || '').trim();
+    const a = String(cl.a || '').trim();
+    if (cl.img || cl.media) return false;
+    return (!q && !a) || (q === `Frage für ${pointsFor(round, row)}` && a === 'Antwort' && !cl.kind);
+  }
+  function checkSet(set) {
+    const out = [];
+    const norm = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9ß]+/g, ' ').trim();
+    const seen = new Map();
+    const rounds = (set && Array.isArray(set.rounds)) ? set.rounds : [];
+    rounds.forEach((r, ri) => (r.categories || []).forEach((cat, ci) => {
+      const catName = String(cat.name || '').trim();
+      if (!catName) out.push({ round: ri, cat: ci, row: -1, level: 'bad', msg: 'Kategorie hat keinen Namen' });
+      else if (/^Kategorie \d+$/.test(catName)) out.push({ round: ri, cat: ci, row: -1, level: 'warn', msg: `Kategorie heißt noch „${catName}“` });
+      (cat.clues || []).forEach((cl, row) => {
+        const add = (level, msg) => out.push({ round: ri, cat: ci, row, level, msg });
+        const q = String(cl.q || '').trim();
+        const a = String(cl.a || '').trim();
+        const hasMedia = !!(cl.img || cl.media);
+        if (isBlankClue(cl, ri, row)) return add('bad', 'Noch nicht ausgefüllt');
+        if (!q && !hasMedia) add('bad', 'Frage fehlt');
+        if (!a) add('bad', cl.kind === 'estimate' ? 'Richtige Zahl fehlt' : 'Antwort fehlt');
+        const note = String(cl.note || '').trim();
+        if (note && !/^lösung\s*:/i.test(note)) add('warn', 'Notiz beginnt nicht mit „Lösung: …“');
+        if (!a) return;
+        const items = orderItems(a);
+        if (cl.kind === 'choice' && items.length < 2) add('bad', 'Multiple Choice braucht mindestens 2 Antworten');
+        else if (cl.kind === 'order' && items.length < 2) add('bad', 'Reihenfolge braucht mindestens 2 Einträge');
+        else if (cl.kind === 'estimate' && parseNumber(a) == null) add('bad', 'Schätzfrage braucht eine Zahl als Antwort');
+        if (cl.kind) return;
+        const na = norm(a);
+        if (na.length >= 4 && (' ' + norm(q) + ' ').includes(' ' + na + ' ')) add('warn', `Antwort steht schon in der Frage („${a}“)`);
+        if (na.length >= 2 && !/^[\d ]+$/.test(na)) {
+          const here = `${catName || 'Kategorie ' + (ci + 1)} · ${pointsFor(ri, row)}`;
+          const prev = seen.get(na);
+          if (prev) add('warn', `„${a}“ ist auch Antwort bei ${prev.where}${prev.round !== ri ? ` (Runde ${prev.round + 1})` : ''}`);
+          else seen.set(na, { where: here, round: ri });
+        }
+      });
+    }));
+    return out;
+  }
+
   // Beitrittslink: nur der Raumcode. Query und Fragment der aktuellen Seite (z. B. Passwörter)
   // werden bewusst nicht übernommen.
   function joinUrl(href, code) {
@@ -1160,7 +1209,7 @@
     APP_VERSION, CATS, ROWS, ROUNDS, SET_KEY,
     pointsFor, defaultSet, normalizeSet, defaultState,
     loadSet, saveSet, loadState, saveState,
-    safeMedia, mediaTypeOf, mediaFileError, MEDIA_LIMITS, roomCode, newRoomCode, peerId, joinUrl, parseSetFile, MAX_SET_FILE_BYTES, publicState, escapeHtml, safeColor, safeNum, renderScores,
+    safeMedia, mediaTypeOf, mediaFileError, MEDIA_LIMITS, roomCode, newRoomCode, peerId, joinUrl, parseSetFile, checkSet, isBlankClue, MAX_SET_FILE_BYTES, publicState, escapeHtml, safeColor, safeNum, renderScores,
     THEMES, getTheme, applyTheme, setTheme,
     penaltyFor, stealFor, sfx, startTimerMusic, stopTimerMusic, timerMusicOn, soundOn, setSoundOn, unlockAudio, audioUnlocked, renderTimer,
     TIMER_MS: 15000,

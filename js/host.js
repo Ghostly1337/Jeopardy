@@ -201,11 +201,19 @@
     if (reaction == null) return; // unmenschlich schnell = Frühstart, zählt nicht
     if (!pendingBuzz || pendingBuzz.id !== cur.buzz.id) {
       pendingBuzz = { id: cur.buzz.id, entries: new Map() };
-      setTimeout(decideBuzz, window.JEOP_BUZZ_WINDOW_MS || J.BUZZ_WINDOW_MS);
+      setTimeout(decideBuzz, window.JEOP_BUZZ_WINDOW_MS || buzzWindowNow());
     }
     // Pro Spieler/Team zählt die schnellste Reaktion (im Team-Modus kann jedes Mitglied drücken)
     const prev = pendingBuzz.entries.get(pid);
     if (!prev || reaction < prev.ms) pendingBuzz.entries.set(pid, { ms: reaction, name: conn.memberName || null });
+  }
+
+  // Wartezeit nach dem ersten Buzz: lang genug für die langsamste Leitung unter denen, die noch buzzern dürfen
+  function buzzWindowNow() {
+    const judged = (state.current && state.current.judged) || {};
+    const delays = [...conns].filter((c) => c.open && c.playerId && !judged[c.playerId])
+      .map((c) => Math.min(J.netDelay(c.rtts) || 0, 300));
+    return J.buzzWindow(delays, J.BUZZ_WINDOW_MS);
   }
 
   // ---------- Schätzfrage / Reihenfolge ----------
@@ -380,12 +388,15 @@
     mutate(`⚡ ${whoBuzzed(buzz)} buzzert (${J.fmtMs(best.ms)})${sus}`, () => {
       cur.buzz = buzz;
       cur.timer = null;
-      stat(best.id).buzzWins++;
+      const st = stat(best.id);
+      st.buzzWins++;
+      if (!(st.bestMs <= best.ms)) st.bestMs = best.ms; // schnellste Reaktion im ganzen Spiel
       if (isTeam() && best.name) {
         const key = best.id + ':' + best.name;
         const ps = state.personStats || (state.personStats = {});
         const entry = ps[key] || (ps[key] = { name: best.name, team: nameOf(best.id), buzzWins: 0 });
         entry.buzzWins++;
+        if (!(entry.bestMs <= best.ms)) entry.bestMs = best.ms;
       }
     });
     sound('buzz');
@@ -519,8 +530,8 @@
         : '🔔 Buzzer offen – wer zuerst drückt, darf antworten';
     } else if (buzz.winner && !judged[buzz.winner]) {
       const rx = buzz.reactions || {};
-      const others = Object.keys(rx).filter((id) => id !== buzz.winner)
-        .sort((a, b) => rx[a] - rx[b]).map((id) => `${nameOf(id)} ${J.fmtMs(rx[id])}`);
+      const others = J.buzzRanking(rx).filter((e) => e.id !== buzz.winner)
+        .map((e) => `${nameOf(e.id)} ${J.fmtMs(e.ms)} (+${J.fmtGap(e.gap)})`);
       status.textContent = `⚡ ${whoBuzzed(buzz)} hat gebuzzert und ist dran` +
         (rx[buzz.winner] != null ? ` (${J.fmtMs(rx[buzz.winner])})` : '') +
         (others.length ? ` · danach: ${others.join(', ')}` : '');

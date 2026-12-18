@@ -438,9 +438,12 @@
     if (text) bigShow(text);
   }
 
-  function bigShow(text) {
+  function bigShow(text, sub = '') {
     const el = $('buzzShow');
     el.querySelector('.buzz-show-name').textContent = text;
+    const subEl = el.querySelector('.buzz-show-sub');
+    subEl.textContent = sub;
+    subEl.hidden = !sub;
     el.classList.remove('go');
     void el.offsetWidth;
     el.classList.add('go');
@@ -474,7 +477,12 @@
     lastBuzzShown = key;
     const p = s.players.find((x) => x.id === buzz.winner);
     const name = s.mode === 'team' && buzz.winnerName ? `${buzz.winnerName} (${p ? p.name : '?'})` : (p ? p.name : '?');
-    bigShow('⚡ ' + name);
+    // Darunter die Zeit und der Vorsprung auf den Zweiten
+    const rank = J.buzzRanking(buzz.reactions);
+    const mine = rank.find((e) => e.id === buzz.winner);
+    const second = rank.find((e) => e.id !== buzz.winner);
+    const sub = mine ? J.fmtMs(mine.ms) + (second ? ` · ${J.fmtGap(second.gap)} vor ${pName(second.id)}` : '') : '';
+    bigShow('⚡ ' + name, sub);
   }
 
   const myPlayer = () => (last && last.players.find((p) => p.id === me)) || null;
@@ -631,6 +639,9 @@
   // (Ein Klicker, der auf den Öffnungszeitpunkt programmiert ist, trifft die zufällige Pause fast nie genau.)
   let earlyArmed = false;  // in der Pause vor dem Öffnen gedrückt
   let bannedId = null;     // Buzzer-Runde, in der dieses Gerät nicht mehr buzzern darf
+  let wonId = null;        // Buzzer-Runde, für die schon „gewonnen“ vibriert wurde
+
+  const pName = (id) => ((last && last.players.find((p) => p.id === id)) || {}).name || '?';
 
   function renderBuzz() {
     const cur = last && last.current;
@@ -653,6 +664,9 @@
     if (canBuzz && shownId !== buzz.id) {
       shownId = buzz.id;
       shownAt = performance.now();
+      // Genauer: ab dem Bild, in dem der Knopf wirklich zu sehen ist (gleicht träge Handys etwas aus)
+      const id = buzz.id;
+      requestAnimationFrame((ts) => { if (shownId === id && !pressed && ts > shownAt) shownAt = ts; });
       pressed = false;
       if (earlyArmed) { bannedId = buzz.id; earlyArmed = false; }
     }
@@ -660,6 +674,11 @@
     // sonst würde Weiterdrücken als Frühstart zählen
     const myTurn = eligible && !!buzz.winner && buzz.winner === me && !judged[buzz.winner];
     if (myTurn) lockedUntil = 0;
+    // Kurz vibrieren, wenn man selbst den Buzz gewonnen hat (einmal pro Buzzer-Runde)
+    if (myTurn && wonId !== buzz.id && (!isTeamMode() || buzz.winnerName === myName)) {
+      wonId = buzz.id;
+      try { if (navigator.vibrate) navigator.vibrate([40, 30, 80]); } catch (e) {}
+    }
     const banned = canBuzz && bannedId === buzz.id;
     const locked = banned || performance.now() < lockedUntil;
     buzzer.hidden = !eligible;
@@ -674,12 +693,15 @@
       const wName = isTeamMode() && buzz.winnerName ? `${buzz.winnerName} (${w ? w.name : '?'})` : (w ? w.name : '?');
       const rx = buzz.reactions || {};
       const t = (id) => (rx[id] != null ? J.fmtMs(rx[id]) : '');
+      const rank = J.buzzRanking(rx);
+      const second = rank.find((e) => e.id !== buzz.winner);
       if (buzz.winner === me && (!isTeamMode() || buzz.winnerName === myName)) {
-        text = 'Du bist dran!' + (t(me) ? ` (${t(me)})` : '');
+        text = 'Du bist dran!' + (t(me) ? ` (${t(me)}` + (second ? `, ${J.fmtGap(second.gap)} vor ${pName(second.id)})` : ')') : '');
       } else if (buzz.winner === me) {
         text = `⚡ ${buzz.winnerName} aus deinem Team ist dran`;
       } else if (rx[me] != null) {
-        text = `⚡ ${wName} war schneller: ${t(buzz.winner)} vs. ${isTeamMode() ? 'euer Team' : 'deine'} ${t(me)}`;
+        const gap = (rank.find((e) => e.id === me) || {}).gap;
+        text = `⚡ ${wName} war ${gap != null ? J.fmtGap(gap) + ' ' : ''}schneller: ${t(buzz.winner)} vs. ${isTeamMode() ? 'euer Team' : 'deine'} ${t(me)}`;
       } else {
         text = `⚡ ${wName} ist dran` + (t(buzz.winner) ? ` (${t(buzz.winner)})` : '');
       }

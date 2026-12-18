@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-06.1';
+  const APP_VERSION = '2026-12-18.1';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -568,6 +568,27 @@
     return best;
   }
 
+  // Reihenfolge der Buzzer-Runde: [{ id, ms, gap }] – gap = Abstand zum Schnellsten in ms
+  function buzzRanking(reactions) {
+    const list = Object.entries(reactions || {})
+      .filter(([, ms]) => Number.isFinite(ms))
+      .map(([id, ms]) => ({ id, ms: Math.round(ms) }))
+      .sort((a, b) => a.ms - b.ms);
+    return list.map((e) => ({ ...e, gap: e.ms - list[0].ms }));
+  }
+  // 48 → „48 ms“, 1260 → „1,26 s“ (Abstände sind meist klein, dafür sind Millisekunden anschaulicher)
+  const fmtGap = (ms) => (ms < 1000 ? Math.round(ms) + ' ms' : fmtMs(ms));
+
+  // Wie lange der Host nach dem ersten Buzz auf weitere wartet. Wer eine langsame Leitung hat,
+  // kommt später an, obwohl er vielleicht schneller gedrückt hat: Sein Buzz ist höchstens um seine
+  // Netzwerk-Rundreise verspätet. Also mindestens so lange warten wie die langsamste Leitung
+  // (plus Puffer), aber nie länger als 1 s, damit niemand das Spiel absichtlich aufhält.
+  const BUZZ_WINDOW_MAX_MS = 1000;
+  function buzzWindow(netDelays, base = 400) {
+    const worst = Math.max(0, ...(netDelays || []).filter(Number.isFinite));
+    return Math.round(Math.min(Math.max(base, worst + NET_MARGIN_MS), Math.max(base, BUZZ_WINDOW_MAX_MS)));
+  }
+
   // Team-Modus
   function clampTeamSize(n) {
     n = parseInt(n, 10);
@@ -1082,11 +1103,12 @@
   // Auszeichnungen aus der Spielstatistik (nur vergeben, wenn es etwas zu zeigen gibt)
   const AWARDS = [
     { icon: '⚡', title: 'Buzzer-König', key: 'buzzWins', best: 'max', fmt: (v) => v + '× zuerst gebuzzert' },
+    { icon: '⏱️', title: 'Schnellster Reflex', key: 'bestMs', best: 'min', fmt: (v) => fmtMs(v) },
     { icon: '🦝', title: 'Meisterdieb', key: 'steals', best: 'max', fmt: (v) => v + '× geklaut' },
     { icon: '🎯', title: 'Treffsicher', key: 'right', best: 'max', fmt: (v) => v + ' richtig' },
     { icon: '🙈', title: 'Meiste Fehlversuche', key: 'wrong', best: 'max', fmt: (v) => v + ' falsch' },
   ];
-  // persons (nur Team-Modus): { key: { name, team, buzzWins } } – Buzzer-König geht dann an eine Person
+  // persons (nur Team-Modus): { key: { name, team, buzzWins, bestMs } } – Buzzer-Preise gehen dann an eine Person
   function awards(players, stats, persons) {
     stats = stats || {};
     const personList = persons && Object.keys(persons).length
@@ -1094,7 +1116,7 @@
       : null;
     const out = [];
     AWARDS.forEach((a) => {
-      const source = a.key === 'buzzWins' && personList
+      const source = (a.key === 'buzzWins' || a.key === 'bestMs') && personList
         ? personList
         : players.map((p) => ({ p, s: stats[p.id] || {} }));
       const vals = source
@@ -1215,7 +1237,7 @@
     TIMER_MS: 15000,
     safeImg, compressImage, renderTurn, renderPodium, confetti, ranking,
     renderIntro, introCellClass,
-    nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, BUZZ_PAUSE_MIN_MS, BUZZ_PAUSE_MAX_MS, SUSPECT_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner,
+    nextTurn, turnAfterRemoval, LOCK_MS, MIN_REACTION_MS, BUZZ_PAUSE_MIN_MS, BUZZ_PAUSE_MAX_MS, SUSPECT_REACTION_MS, isEarly, plausibleReaction, netDelay, NET_MARGIN_MS, pickBuzzWinner, buzzRanking, fmtGap, buzzWindow,
     clampTeamSize, teamIsFull, teamColor, cleanName,
     scoreDelta,
     fmtMs, awards, REACTIONS, showReaction, reactGate, REACT_MAX, REACT_WINDOW_MS, REACT_GAP_MS, REACT_LOCK_MS, BUZZ_WINDOW_MS: 400,

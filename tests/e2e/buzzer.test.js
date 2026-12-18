@@ -117,7 +117,7 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
     await host.waitForFunction(() => document.querySelector('.jrow.buzzed'), null, { timeout: 5000 });
     assert.equal(await host.textContent('.jrow.buzzed .name'), '⚡ Cem');
     assert.match(await host.textContent('#buzzStatus'), /Cem hat gebuzzert.*danach: Anna/);
-    await anna.waitForFunction(() => document.getElementById('buzzInfo').textContent.startsWith('⚡ Cem war schneller'));
+    await anna.waitForFunction(() => document.getElementById('buzzInfo').textContent.startsWith('⚡ Cem war ') && document.getElementById('buzzInfo').textContent.includes('schneller'));
   });
 
   await t.test('Cem klaut: halbe Punkte, Buzzer danach zu', async () => {

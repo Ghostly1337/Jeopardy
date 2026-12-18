@@ -170,6 +170,36 @@ test('Buzzer: schnellste gültige Reaktion gewinnt, Frühstarts werden ignoriert
   assert.equal(J.pickBuzzWinner([]), null);
 });
 
+test('Buzzer-Reihenfolge mit Abstand zum Schnellsten', () => {
+  assert.deepEqual(plain(J.buzzRanking({ a: 412.4, b: 364, c: 'x', d: 980 })), [
+    { id: 'b', ms: 364, gap: 0 }, { id: 'a', ms: 412, gap: 48 }, { id: 'd', ms: 980, gap: 616 },
+  ]);
+  assert.deepEqual(plain(J.buzzRanking(null)), []);
+  assert.equal(J.fmtGap(48), '48 ms');
+  assert.equal(J.fmtGap(0), '0 ms');
+  assert.equal(J.fmtGap(1260), '1,26 s');
+});
+
+test('Buzzer-Wartezeit richtet sich nach der langsamsten Leitung (gedeckelt)', () => {
+  assert.equal(J.buzzWindow([20, 40], 400), 400, 'schnelles WLAN: Grundwert');
+  assert.equal(J.buzzWindow([20, 450], 400), 450 + J.NET_MARGIN_MS, 'eine langsame Leitung: länger warten');
+  assert.equal(J.buzzWindow([5000], 400), 1000, 'nie länger als 1 s');
+  assert.equal(J.buzzWindow([], 400), 400);
+  assert.equal(J.buzzWindow([NaN, null], 400), 400);
+});
+
+test('Auszeichnung „Schnellster Reflex“ geht an die kürzeste Reaktion', () => {
+  const players = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Cem' }];
+  const stats = { a: { buzzWins: 2, bestMs: 312 }, b: { buzzWins: 1, bestMs: 287 }, c: { right: 1 } };
+  const aw = J.awards(players, stats).find((x) => x.title === 'Schnellster Reflex');
+  assert.deepEqual(plain(aw.names), ['Ben']);
+  assert.equal(aw.value, '0,29 s');
+  const teams = [{ id: 't1', name: 'Rot' }];
+  const persons = { 't1:Anna': { name: 'Anna', team: 'Rot', buzzWins: 1, bestMs: 401 }, 't1:Ben': { name: 'Ben', team: 'Rot', buzzWins: 1, bestMs: 333 } };
+  const tw = J.awards(teams, { t1: { buzzWins: 2, bestMs: 333 } }, persons).find((x) => x.title === 'Schnellster Reflex');
+  assert.deepEqual(plain(tw.names), ['Ben (Rot)'], 'im Team-Modus an eine Person');
+});
+
 test('Teamgröße wird auf 1–20 begrenzt', () => {
   assert.equal(J.clampTeamSize(3), 3);
   assert.equal(J.clampTeamSize('5'), 5);

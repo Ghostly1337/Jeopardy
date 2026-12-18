@@ -1333,15 +1333,24 @@ body.tv .buzz-area, body.tv .react-bar { display: none !important; }
   white-space: nowrap;
 }
 .delta.pos { color: var(--green); }
-.delta.neg { color: var(--red); }
+/* Abzug sinkt nach unten statt aufzusteigen */
+.delta.neg { color: var(--red); animation-name: deltaDown; }
 @keyframes deltaUp {
   0% { opacity: 0; transform: translate(-50%, 10px) scale(.7); }
   15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
-  75% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -6px); }
+  75% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -18px); }
 }
+@keyframes deltaDown {
+  0% { opacity: 0; transform: translate(-50%, -12px) scale(.7); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  75% { opacity: 1; transform: translate(-50%, 8px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, 18px); }
+}
+@keyframes deltaFade { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
 
-@media (prefers-reduced-motion: reduce) { .delta { animation-duration: .01s; } }
+/* Weniger Bewegung: Zahl springt sofort, „+400“ blendet nur ein und aus */
+@media (prefers-reduced-motion: reduce) { .delta, .delta.neg { animation-name: deltaFade; } }
 .scores { padding-top: 30px; margin-top: -30px; }
 
 /* ---------- Verbindungshilfe ---------- */

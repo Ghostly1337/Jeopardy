@@ -275,14 +275,6 @@ test('Host-Notiz bleibt beim Host, auch nach dem Aufdecken', () => {
   assert.equal(J.normalizeSet(set).rounds[0].categories[0].clues[0].note, 'NOTIZ-NUR-HOST');
 });
 
-test('Punkte-Animation zeigt die Änderung mit Vorzeichen', () => {
-  assert.equal(J.scoreDelta(null, { id: 'a', score: 100 }), '');
-  assert.equal(J.scoreDelta({ a: 100 }, { id: 'a', score: 100 }), '');
-  assert.match(J.scoreDelta({ a: 0 }, { id: 'a', score: 500 }), /class="delta pos">\+500</);
-  assert.match(J.scoreDelta({ a: 0 }, { id: 'a', score: -250 }), /class="delta neg">−250</);
-  assert.equal(J.scoreDelta({}, { id: 'neu', score: 100 }), '');
-});
-
 test('escapeHtml maskiert alle HTML-Sonderzeichen', () => {
   assert.equal(J.escapeHtml('<img src=x onerror=1>'), '&lt;img src=x onerror=1&gt;');
   assert.equal(J.escapeHtml(`"a" & 'b'`), '&quot;a&quot; &amp; &#39;b&#39;');

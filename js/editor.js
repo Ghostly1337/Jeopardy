@@ -71,7 +71,7 @@
     ['setNew', 'setDup', 'setRename', 'setDel'].forEach((id) => ($(id).disabled = !ready));
     sourceEl.classList.remove('error');
     sourceEl.textContent = !ready ? '🔒 Gespeicherte Sets gesperrt'
-      : lib.kind === 'server' ? '☁ Auf dem Server gespeichert' : '💾 Nur in diesem Browser gespeichert';
+      : lib.kind === 'server' ? 'Auf dem Server gespeichert' : 'Nur in diesem Browser gespeichert';
   }
 
   function lock(wrong, lockedFor) {

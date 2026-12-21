@@ -50,7 +50,7 @@ test('Fragensets verwalten und wechseln', async (t) => {
     await unlock(ed);
     await ed.waitForFunction(() => !document.getElementById('setSelect').disabled);
     assert.deepEqual(await options(ed), ['*Mein Fragenset']);
-    assert.equal(await ed.textContent('#setSource'), SERVER ? '☁ Auf dem Server gespeichert' : '💾 Nur in diesem Browser gespeichert');
+    assert.equal(await ed.textContent('#setSource'), SERVER ? 'Auf dem Server gespeichert' : 'Nur in diesem Browser gespeichert');
     await ed.fill('.ed-cat input', 'Tiere');
     await settle(ed);
   });

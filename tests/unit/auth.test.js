@@ -165,3 +165,7 @@ test('Sperre wächst mit jeder neuen Sperre, Erfolg setzt zurück; gespeichert w
   const keys = [...throttle._rows.keys()].join();
   assert.ok(!keys.includes('9.9.9.9'), 'keine IP im Klartext');
 });
+
+test('Lange Sperre wird in Stunden angezeigt', async () => {
+  assert.match(await (await gate(req('/__login?e=locked&s=86400&next=/'), PW)).text(), /in 24 Stunden erneut/);
+});

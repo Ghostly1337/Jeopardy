@@ -1111,6 +1111,7 @@ main:has(> .host-clue.show) > :is(.board, .turn-banner, .hint) { display: none; 
   transition: box-shadow .15s;
 }
 .device:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 35%, transparent); }
+.device.off { background: transparent; border: 1.5px solid var(--muted, currentColor); opacity: .7; }
 .judge .jrow.right { box-shadow: inset 0 0 0 1px var(--green); }
 .judge .jrow.wrong { box-shadow: inset 0 0 0 1px var(--red); opacity: .75; }
 .judge .verdict { font-weight: 700; font-size: 13px; padding: 6px 10px; }

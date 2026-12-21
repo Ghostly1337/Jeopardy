@@ -648,15 +648,20 @@
       name.className = 'pname';
       name.textContent = p.name;
       name.title = p.name; // sehr lange Namen werden gekürzt – per Tooltip ganz lesbar
-      if (linkedPlayers().has(p.id)) {
+      const linked = linkedPlayers().has(p.id);
+      // Offline, aber an ein Gerät gebunden: Host kann den Platz für ein neues Gerät freigeben
+      const boundOffline = !linked && !isTeam() && Object.values(state.bindings || {}).includes(p.id);
+      if (linked || boundOffline) {
         const dev = document.createElement('span');
-        dev.className = 'device';
-        dev.title = isTeam() ? 'Geräte verbunden – klicken zum Trennen' : 'Gerät verbunden – klicken zum Trennen';
+        dev.className = linked ? 'device' : 'device off';
+        dev.title = boundOffline ? 'Gerät offline – klicken, damit ein anderes Gerät übernehmen kann'
+          : isTeam() ? 'Geräte verbunden – klicken zum Trennen' : 'Gerät verbunden – klicken zum Trennen';
         dev.addEventListener('click', (e) => {
           e.stopPropagation();
           const q = isTeam()
             ? `Alle Geräte von ${p.name} trennen? Sie müssen ihr Team neu wählen.`
-            : `Gerät von ${p.name} trennen? Der Name wird wieder frei.`;
+            : boundOffline ? `${p.name} freigeben? Danach kann ein anderes Gerät den Platz übernehmen.`
+              : `Gerät von ${p.name} trennen? Der Name wird wieder frei.`;
           if (confirm(q)) releasePlayer(p.id);
         });
         name.prepend(dev);
@@ -1082,7 +1087,11 @@
       const bindings = state.bindings || (state.bindings = {});
       if (ok && gameStarted()) {
         const bound = conn.deviceId && bindings[conn.deviceId];
-        if (!conn.deviceId || (bound && bound !== ok && state.players.some((p) => p.id === bound))) {
+        // Einzelmodus: Ein neues Gerät darf keinen Spieler übernehmen, der schon an ein anderes Gerät
+        // gebunden ist (sonst könnte jemand für einen Freund buzzern, während dessen Handy offline ist).
+        // Der Host gibt den Spieler frei (Punkt vor dem Namen), dann klappt der Wechsel.
+        const takenElsewhere = !isTeam() && !bound && Object.entries(bindings).some(([d, pid2]) => pid2 === ok && d !== conn.deviceId);
+        if (!conn.deviceId || takenElsewhere || (bound && bound !== ok && state.players.some((p) => p.id === bound))) {
           conn.send({ type: 'taken', playerId: pid, reason: 'locked', bound: bound || null, boundName: bound ? nameOf(bound) : null });
           ok = bound || null; // abgelehnter Wechsel: Gerät bleibt bei seinem bisherigen Team/Spieler
         }

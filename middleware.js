@@ -73,8 +73,9 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function errorText(e, seconds) {
   if (e === 'wrong') return 'Falsches Passwort.';
   if (e === 'locked') {
-    const s = Math.max(1, Math.min(3600, Number(seconds) || 60));
-    return `Zu viele Versuche – bitte in ${s >= 120 ? Math.ceil(s / 60) + ' Minuten' : s + ' Sekunden'} erneut probieren.`;
+    const s = Math.max(1, Math.min(86400, Number(seconds) || 60));
+    const wait = s >= 7200 ? Math.ceil(s / 3600) + ' Stunden' : s >= 120 ? Math.ceil(s / 60) + ' Minuten' : s + ' Sekunden';
+    return `Zu viele Versuche – bitte in ${wait} erneut probieren.`;
   }
   return '';
 }

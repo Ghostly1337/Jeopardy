@@ -296,6 +296,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error('JEOPARDY_PASSWORD fehlt – Server startet nicht ohne Seitenpasswort.');
     process.exit(1);
   }
+  // Kurze Passwörter lassen sich trotz Sperre eher erraten. Nur warnen, damit ein Deploy die Seite nicht lahmlegt.
+  for (const [name, min] of [['JEOPARDY_PASSWORD', 10], ['JEOPARDY_HOST_PASSWORD', 10], ['JEOPARDY_GAME_PASSWORD', 10]]) {
+    const v = process.env[name];
+    if (v && v.length < min) console.warn(`WARNUNG: ${name} ist kürzer als ${min} Zeichen – bitte in Coolify ein längeres setzen.`);
+  }
   const { port } = await startServer();
   console.log(`Jeopardy läuft auf Port ${port}`);
   const stop = () => process.exit(0);

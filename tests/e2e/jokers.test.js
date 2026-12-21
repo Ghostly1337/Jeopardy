@@ -182,3 +182,32 @@ test('Kein Teamwechsel während des Spiels – keine Joker anderer Teams', async
     assert.deepEqual(env.allErrors, []);
   });
 });
+
+test('Einzelmodus: Neues Gerät übernimmt einen Offline-Spieler erst nach Freigabe durch den Host', async (t) => {
+  const { host, code } = await openHost(env, { names: ['Anna', 'Ben'] });
+  const anna = await joinPlayer(env, code, { pick: 'Anna' });
+  await joinPlayer(env, code, { pick: 'Ben' });
+  await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 2);
+  await host.locator('.cell.val').nth(0).click(); // Frage offen = Spiel läuft, Geräte sind gebunden
+  await anna.close(); // Annas Handy ist weg
+  await host.waitForSelector('#players .device.off');
+
+  await t.test('Fremdes Gerät kann Anna nicht einfach übernehmen', async () => {
+    const fake = await joinPlayer(env, code, { pick: 'Anna' });
+    await fake.waitForSelector('#pickerError:not([hidden])');
+    assert.match(await fake.textContent('#pickerError'), /Host/);
+    await fake.close();
+  });
+
+  await t.test('Nach Freigabe durch den Host klappt die Übernahme', async () => {
+    await host.evaluate(() => {
+      const row = [...document.querySelectorAll('#players .prow')].find((r) => r.textContent.includes('Anna'));
+      row.querySelector('.device.off').click();
+    });
+    await host.waitForFunction(() => !document.querySelector('#players .device.off'));
+    const neu = await joinPlayer(env, code, { pick: 'Anna' });
+    await neu.waitForFunction(() => document.getElementById('me').textContent.includes('Anna'));
+    await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 2);
+    assert.deepEqual(env.allErrors, []);
+  });
+});

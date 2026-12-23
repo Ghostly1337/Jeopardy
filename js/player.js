@@ -107,7 +107,32 @@
     renderJokers(clueKey);
     renderSpecial(clueKey);
     syncTimer(cur && cur.timer);
+    fitTv();
+    if (me === 'tv' && cur && cur.timer) setTimeout(fitTv, 150); // die Timer-Leiste erscheint erst mit dem nächsten Takt
   }
+
+  // TV-Ansicht: Dort scrollt niemand. Passt eine Frage oder die Siegerehrung nicht auf den Schirm,
+  // wird sie als Ganzes gerade so weit verkleinert, bis alles zu sehen ist.
+  const TV_MIN_ZOOM = 0.4;
+  function fitTv() {
+    [$('overlay'), $('finish')].forEach((el) => {
+      el.style.zoom = '';
+      if (me !== 'tv' || !el.classList.contains('show')) return;
+      const fits = () => el.scrollHeight <= el.clientHeight + 1;
+      if (fits()) return;
+      let lo = TV_MIN_ZOOM;
+      let hi = 1;
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2;
+        el.style.zoom = String(mid);
+        if (fits()) lo = mid; else hi = mid;
+      }
+      el.style.zoom = String(lo);
+    });
+  }
+  window.addEventListener('resize', fitTv);
+  $('img').addEventListener('load', fitTv);
+  $('playerMedia').addEventListener('loadedmetadata', fitTv);
 
   // ---------- Wer bin ich? ----------
   const ME_KEY = 'jeopardy.me.' + room;
@@ -210,6 +235,7 @@
   // Multiple Choice: vier Antwortknöpfe A–D; nach dem Auflösen richtig/falsch und wer was gewählt hat
   let myPick = null;
   function choiceView(mc, isPlayer, nameOf) {
+    if (mc.revealed && isPlayer && mc.picks && mc.picks[me] != null) myPick = mc.picks[me]; // auch nach Neuladen
     const wrap = document.createElement('div');
     wrap.className = 'mc' + (mc.revealed ? ' revealed' : '');
     const letters = 'ABCDEFGH';
@@ -280,6 +306,10 @@
     ol.innerHTML = items.map((t) => `<li><span>${J.escapeHtml(t)}</span></li>`).join('');
     return ol;
   }
+
+  // Steht auf diesem Gerät schon eine (evtl. noch nicht abgegebene) Eingabe zu dieser Frage?
+  const hasOwnInput = () => estDraft != null || myGuess != null || myPick != null || orderSent
+    || (!!myOrder && myOrder.some((v, i) => v !== i));
 
   let redrawOrder = null;
   // Team-Modus: eigenen Zwischenstand an die anderen Geräte im Team (über den Host)
@@ -631,6 +661,7 @@
 
   // ---------- Buzzer ----------
   let pressed = false; // lokal gesperrt nach dem Drücken, bis der Host antwortet
+  let sentBuzz = null; // letzter Buzz; geht nach einem Verbindungsabbruch (z. B. Host lädt neu) nochmal raus
   let shownId = null;  // Buzzer-Runde, für die der Knopf gerade angezeigt wird
   let shownAt = 0;     // Zeitpunkt, an dem der Knopf auf DIESEM Gerät erschien
   let lockedUntil = 0; // Frühstart-Sperre (performance.now())
@@ -651,7 +682,7 @@
     const buzz = cur.buzz || {};
     const judged = cur.judged || {};
     const isPlayer = !!myPlayer();
-    if (!buzz.open) pressed = false;
+    if (!buzz.open) { pressed = false; sentBuzz = null; }
     if (!buzz.open && !buzz.arming) earlyArmed = false; // Pause abgebrochen (z. B. Rückgängig)
 
     const solved = Object.values(judged).includes('right');
@@ -744,7 +775,7 @@
 
   function pressBuzz() {
     const b = $('buzzer');
-    if (b.hidden || b.disabled || pressed || !conn || !conn.open) return;
+    if (b.hidden || b.disabled || pressed) return;
     const now = performance.now();
     const cb = (last && last.current && last.current.buzz) || {};
     if (cb.arming) earlyArmed = true; // in der zufälligen Pause gedrückt → nächste Runde gesperrt
@@ -754,7 +785,8 @@
     if (J.isEarly(reaction)) return lockBuzzer(); // schneller als menschlich möglich = vorher gehämmert
     pressed = true;
     const buzz = (last && last.current && last.current.buzz) || {};
-    conn.send({ type: 'buzz', id: buzz.id, reaction });
+    sentBuzz = { type: 'buzz', id: buzz.id, reaction };
+    if (conn && conn.open) conn.send(sentBuzz); // sonst schickt ihn der Neuaufbau der Verbindung
     renderBuzz();
   }
   // pointerdown statt click: reagiert sofort beim Antippen
@@ -866,6 +898,7 @@
     conn.on('open', () => {
       setStatus(`Raum ${room}`, true);
       sendHello();
+      if (pressed && sentBuzz) conn.send(sentBuzz); // doppelt schadet nicht: der Host prüft die Buzzer-Runde
     });
     conn.on('data', (msg) => {
       if (!msg) return;
@@ -874,7 +907,9 @@
       else if (msg.type === 'media' && window.JMedia) JMedia.playerMessage(msg);
       else if (msg.type === 'ping' && Number.isFinite(msg.t)) conn.send({ type: 'pong', t: msg.t }); // sofort zurück
       else if (msg.type === 'teamAnswer' && msg.key === lastJokerKey) {
-        // Teammitglied hat abgegeben → hier übernehmen, damit alle sehen, was fürs Team zählt
+        // Teammitglied hat abgegeben → hier übernehmen, damit alle sehen, was fürs Team zählt.
+        // Im Einzelmodus kommt das nur nach dem Neuverbinden: dann nichts überschreiben, was hier schon steht
+        if (!isTeamMode() && hasOwnInput()) return;
         teamBy = msg.by;
         if (msg.kind === 'estimate') { myGuess = msg.value; estDraft = String(msg.value).replace('.', ','); }
         else if (msg.kind === 'choice') myPick = msg.value;

@@ -19,7 +19,7 @@ Browser-Jeopardy mit zwei Runden (je 6 Kategorien × 5 Felder; Runde 1: 100–50
 ### Im Host-Pult
 - Feld anklicken → Frage öffnet sich bei allen; nur du siehst die Antwort.
 - Pro Spieler/Team **✓ +Wert** (richtig) oder **✗ −halber Wert** (falsch). Jeder wird pro Frage nur einmal gewertet, nur einer kann richtig liegen. Fehler korrigierst du mit *Rückgängig*.
-- **Buzzer zum Klauen**: Nach einem ✗ öffnet sich der Buzzer – nach einer **zufälligen Pause** (0,5–1,5 s) – für alle, die noch nicht gewertet wurden. **Geklaut bringt nur die halben Punkte.**
+- **Buzzer zum Klauen**: Nach einem ✗ öffnet sich der Buzzer – nach einer **zufälligen Pause** (1–3 s) – für alle, die noch nicht gewertet wurden. **Geklaut bringt nur die halben Punkte.**
   - Wer am Zug ist, sieht „Dran!“ und antwortet einfach. Bei allen anderen ist der Buzzer während der Frage **sichtbar**, aber grau („Noch nicht“), solange er zu ist. Wer zu früh drückt, ist **1 Sekunde gesperrt** – Dauer-Hämmern sperrt sich also selbst aus.
   - Es zählt die **Reaktionszeit** auf dem eigenen Gerät, nicht wessen Signal zuerst ankommt: Eine langsame Internetleitung ist kein Nachteil. Reaktionen unter 0,1 s gelten als Frühstart.
   - Manuell öffnen/schließen geht auch. Sobald die Lösung aufgedeckt ist, geht der Buzzer zu und bleibt zu.
@@ -37,7 +37,7 @@ Browser-Jeopardy mit zwei Runden (je 6 Kategorien × 5 Felder; Runde 1: 100–50
   - Einsetzen darf nur, **wer gerade dran ist**: wer am Zug ist (vor der ersten Antwort), wer gebuzzert hat oder wem die Frage weitergegeben wurde. Pro Frage höchstens **ein Joker pro Person/Team**.
   - 🎲 **Doppelt oder nichts**: richtig = doppelte Punkte, falsch = voller Abzug statt halber.
   - 💡 **Tipp**: erscheint nur auf dem eigenen Handy. Was er zeigt, stellst du im Editor pro Frage ein: Anfangsbuchstaben + Länge („M _ _ _   L _ _ _“, Standard), nur die Länge, nur der erste Buchstabe, erster und letzter Buchstabe, Anzahl der Wörter, ein eigener Tipp-Text oder „Kein Tipp möglich“ (dann ist der Joker für diese Frage gesperrt). Die Vorschau unter der Auswahl zeigt, was der Spieler sieht. Ziffern werden nie verraten.
-  - 👉 **Weitergeben**: Wer am Zug ist, gibt die Frage vor der ersten Antwort an jemand anderen weiter; der muss antworten.
+  - 👉 **Weitergeben**: Wer am Zug ist, gibt die Frage vor der ersten Antwort an jemand anderen weiter; der muss antworten. Bei Buzzer-Rennen (verpixelte Bilder, Zoom, Clips) geht das nicht, weil dort niemand vorher dran ist.
   Die TV-Ansicht kündigt eingesetzte Joker groß an, das Host-Pult zeigt sie bei der Frage, Rückgängig gibt den Joker zurück.
 - **🎯 Am Zug** geht **reihum** in der Reihenfolge der Punkte-Liste, jeweils wenn eine Frage mit *Fertig* abgeschlossen wird (*Abbrechen* lässt den Zug beim selben). Mit 🎯 setzt du ihn manuell.
 - **⏱ 15-s-Timer**: per Button, läuft bei allen sichtbar runter, Signal bei 0.

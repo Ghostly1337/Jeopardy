@@ -95,11 +95,18 @@
     active = id;
     dirty = false;
     J.sets.setActiveId(id);
-    J.saveSet(set);
+    const stored = J.saveSet(set);
     round = 0;
     sel = null;
     render();
     renderSetBar();
+    // Ohne Arbeitskopie im Browser würde das Host-Pult unbemerkt das vorherige Set spielen
+    if (!stored) {
+      sourceEl.textContent = '⚠ Zu groß für den Browserspeicher – das Host-Pult spielt noch das vorherige Set';
+      sourceEl.classList.add('error');
+      alert(`„${s.name}“ passt nicht in den Browserspeicher. Das Host-Pult spielt deshalb noch das vorherige Set. ` +
+        'Nutze Links statt hochgeladener Clips und Bilder oder lösche andere Sets in diesem Browser.');
+    }
   }
 
   async function createSet(name, data) {

@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-23.1';
+  const APP_VERSION = '2026-12-23.2';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -202,7 +202,8 @@
   }
 
   // Wer muss gerade antworten? Gebuzzert → der Buzzer-Gewinner; weitergegeben → das Ziel;
-  // sonst vor der ersten Antwort, wer am Zug ist. Bei offenem Buzzer ist niemand dran.
+  // sonst vor der ersten Antwort, wer am Zug ist. Bei offenem Buzzer ist niemand dran, bei
+  // Clip-Rennen (mediaRace/race) auch vor dem Start nicht: dort zählt nur der Buzzer.
   function whoIsUp(cur, turn) {
     if (!cur || cur.revealed) return null;
     const judged = cur.judged || {};
@@ -210,7 +211,7 @@
     const jk = cur.jokers || {};
     if (Object.values(judged).includes('right')) return null;
     if (buzz.winner && !judged[buzz.winner]) return buzz.winner;
-    if (buzz.open || buzz.arming) return null;
+    if (buzz.open || buzz.arming || cur.mediaRace || cur.race) return null;
     if (jk.pass && !judged[jk.pass.to]) return jk.pass.to;
     if (!Object.keys(judged).length) return turn || null;
     return null;

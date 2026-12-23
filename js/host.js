@@ -45,6 +45,7 @@
     pendingBuzz = null;
     if (state.current) state.current.timer = null; // alte Timer nicht wiederbeleben
     commit();
+    resumeArming();
   }
 
   function commit() {
@@ -419,6 +420,13 @@
       sound('buzzopen');
       if (window.JMedia) JMedia.resumeAfterBuzz(); // nach „falsch“ läuft der Clip weiter
     }, delay);
+  }
+
+  // Nach Rückgängig oder Neuladen kann „Buzzer öffnet gleich“ im Spielstand stehen, ohne dass noch
+  // eine Pause läuft → Pause neu starten, sonst bliebe der Buzzer für immer zu.
+  function resumeArming() {
+    const cur = state.current;
+    if (cur && !cur.revealed && cur.buzz && cur.buzz.arming) armBuzz();
   }
 
   // Clip-Frage: Sobald der Host den Clip startet, öffnet der Buzzer (nach der zufälligen Pause) für alle
@@ -1141,7 +1149,7 @@
       }
       renderPlayers();
       broadcast(); // Belegung an alle schicken
-      if (ok) { sendHint(ok); resendTeamState(conn); } // nach Verbindungsabbruch Tipp und Team-Stand erneut schicken
+      if (ok) { sendHint(ok); resendAnswer(conn); } // nach Verbindungsabbruch Tipp und eigene Abgabe erneut schicken
       if (window.JMedia) JMedia.hostJoined(conn); // Clip der offenen Frage nachreichen (auch an TV/Zuschauer)
       setTimeout(pingAll, 200);
     } else if (msg.type === 'buzz') {
@@ -1183,11 +1191,11 @@
     conns.forEach((c) => { if (c !== conn && c.open && c.playerId === pid) c.send(out); });
   }
 
-  // Nach (Wieder-)Verbinden: aktuellen Team-Stand dieser Frage nachliefern
-  function resendTeamState(conn) {
+  // Nach (Wieder-)Verbinden: eigene Abgabe (bzw. Stand des Teams) zu dieser Frage nachliefern
+  function resendAnswer(conn) {
     const cur = state.current;
     const pid = conn.playerId;
-    if (!isTeam() || !cur || cur.revealed || !pid || !J.isSpecialKind(cur.kind)) return;
+    if (!cur || cur.revealed || !pid || !J.isSpecialKind(cur.kind)) return;
     const key = clueKeyOf(cur);
     const draft = teamDrafts.get(pid + '|' + key);
     let value = null;
@@ -1374,6 +1382,10 @@
 
   window.addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
 
+  // Neu geladen vor dem ersten ✗ einer Clip-Frage: Der Clip steht wieder → erst sein Start öffnet den Buzzer
+  if (state.current && state.current.mediaRace && state.current.buzz && state.current.buzz.arming
+    && !Object.keys(state.current.judged || {}).length) state.current.buzz = closedBuzz();
+  resumeArming();
   render();
   J.net.ready.then(startPeer);
 })();

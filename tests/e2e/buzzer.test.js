@@ -26,9 +26,11 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
   await host.locator('.cell.val').first().click();
   await anna.waitForSelector('#overlay.show');
 
-  await t.test('Buzzer ist sofort sichtbar, aber grau', async () => {
-    await anna.waitForSelector('#buzzer.wait');
-    assert.equal(await anna.textContent('#buzzer'), 'Noch nicht');
+  await t.test('Buzzer ist sofort sichtbar, aber grau; wer am Zug ist, braucht keinen', async () => {
+    await cem.waitForSelector('#buzzer.wait');
+    assert.equal(await cem.textContent('#buzzer'), 'Noch nicht');
+    await anna.waitForSelector('#buzzer.mine[disabled]');
+    assert.equal(await anna.textContent('#buzzInfo'), 'Du bist am Zug: einfach antworten');
   });
 
   await t.test('Buzzer-Text ist nicht markierbar', async () => {
@@ -37,10 +39,10 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
   });
 
   await t.test('Drücken auf den grauen Buzzer sperrt kurz', async () => {
-    await anna.click('#buzzer');
-    await anna.waitForSelector('#buzzer.locked');
-    assert.equal(await anna.textContent('#buzzer'), 'Zu früh!');
-    await anna.waitForSelector('#buzzer.wait', { timeout: 3000 });
+    await cem.click('#buzzer');
+    await cem.waitForSelector('#buzzer.locked');
+    assert.equal(await cem.textContent('#buzzer'), 'Zu früh!');
+    await cem.waitForSelector('#buzzer.wait', { timeout: 3000 });
   });
 
   await t.test('Timer läuft bei allen und meldet das Ende', async () => {
@@ -53,7 +55,7 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
   await t.test('Nach „falsch“ öffnet der Buzzer erst nach einer Pause', async () => {
     await host.locator('.jrow').nth(1).locator('.red').click(); // Ben falsch
     await host.waitForFunction(() => document.getElementById('buzzStatus').textContent.includes('gleich'));
-    assert.ok(await anna.isVisible('#buzzer.wait'), 'direkt nach ✗ noch grau');
+    await anna.waitForSelector('#buzzer.wait'); // direkt nach ✗ noch grau
     await anna.waitForSelector('#buzzer.live', { timeout: 3000 });
     // Bens Gerät bekommt das Update evtl. etwas später als Annas: darauf warten
     await ben.waitForSelector('#buzzer', { state: 'hidden', timeout: 5000 }); // Ben lag falsch und darf nicht mehr
@@ -65,7 +67,7 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
     await host.click('#undo');
     // Erst abwarten, dass der Buzzer nach dem Rückgängig wieder zu ist – sonst sieht man über das
     // langsamere Relay kurz noch den alten offenen Buzzer und buzzert in eine beendete Runde
-    await anna.waitForSelector('#buzzer.wait');
+    await anna.waitForSelector('#buzzer.mine');
     await cem.waitForSelector('#buzzer.wait');
     const box = await cem.locator('#buzzer').boundingBox();
     await host.locator('.jrow').nth(1).locator('.red').click();
@@ -93,7 +95,7 @@ test('Buzzer-Ablauf mit drei Spielern', async (t) => {
   await t.test('Fairer Buzzer: langsame Verbindung wird ausgeglichen – schnellere Reaktion gewinnt', async () => {
     await host.click('#undo'); // Buzz rückgängig → Buzzer wieder offen
     await host.click('#undo'); // Ben falsch rückgängig
-    await anna.waitForSelector('#buzzer.wait'); // Buzzer zu abwarten (siehe oben)
+    await anna.waitForSelector('#buzzer.mine'); // Buzzer zu abwarten (siehe oben)
     await cem.waitForSelector('#buzzer.wait');
     // Cem hat eine langsame Leitung: Antworten brauchen 350 ms länger (der Host misst das per Ping)
     await cem.evaluate(() => {

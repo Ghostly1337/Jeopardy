@@ -658,7 +658,7 @@
     // Wer bei dieser Frage noch antworten darf, sieht den Buzzer die ganze Zeit –
     // grau, solange er zu ist. Drücken auf den grauen Knopf sperrt kurz (gegen Dauer-Hämmern).
     const special = J.isSpecialKind(cur.kind);
-    const eligible = isPlayer && !judged[me] && !solved && !special;
+    const eligible = isPlayer && !judged[me] && !solved && !cur.revealed && !special && !cur.solo;
     const canBuzz = eligible && buzz.open;
     // Reaktionszeit startet, sobald der Knopf hier scharf wird (Netzlaufzeit zählt nicht)
     if (canBuzz && shownId !== buzz.id) {
@@ -672,10 +672,14 @@
     }
     // Wer gebuzzert hat (bzw. dessen Team), ist dran: Knopf grün und ohne Funktion –
     // sonst würde Weiterdrücken als Frühstart zählen
-    const myTurn = eligible && !!buzz.winner && buzz.winner === me && !judged[buzz.winner];
+    const wonBuzz = eligible && !!buzz.winner && buzz.winner === me && !judged[buzz.winner];
+    // Ohne Buzzer dran (am Zug oder Frage weitergegeben): einfach antworten, Drücken bringt nichts.
+    // Bei Clip-Fragen ist vor dem Start des Clips niemand dran.
+    const answering = eligible && !cur.race && J.whoIsUp(cur, last.turn) === me;
+    const myTurn = wonBuzz || answering;
     if (myTurn) lockedUntil = 0;
     // Kurz vibrieren, wenn man selbst den Buzz gewonnen hat (einmal pro Buzzer-Runde)
-    if (myTurn && wonId !== buzz.id && (!isTeamMode() || buzz.winnerName === myName)) {
+    if (wonBuzz && wonId !== buzz.id && (!isTeamMode() || buzz.winnerName === myName)) {
       wonId = buzz.id;
       try { if (navigator.vibrate) navigator.vibrate([40, 30, 80]); } catch (e) {}
     }
@@ -710,6 +714,11 @@
       text = cur.jokers.pass.to === me
         ? `👉 ${pn(cur.jokers.pass.from)} gibt an dich weiter – du bist dran!`
         : `👉 ${pn(cur.jokers.pass.from)} gibt weiter an ${pn(cur.jokers.pass.to)}`;
+    } else if (cur.solo) {
+      const up = J.whoIsUp(cur, last.turn);
+      text = !up ? '' : up === me ? 'Solo: Nur du antwortest' : `Solo: Nur ${pName(up)} antwortet`;
+    } else if (answering) {
+      text = 'Du bist am Zug: einfach antworten';
     } else if (banned) {
       text = 'Zu früh gedrückt – diese Runde gesperrt';
     } else if (locked) {
@@ -725,7 +734,7 @@
     }
     info.textContent = text;
     info.hidden = !text;
-    info.classList.toggle('mine', buzz.winner === me);
+    info.classList.toggle('mine', buzz.winner === me || answering || (!!cur.solo && J.whoIsUp(cur, last.turn) === me));
   }
 
   function lockBuzzer() {

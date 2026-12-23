@@ -1350,8 +1350,8 @@ body.tv .buzz-area, body.tv .react-bar { display: none !important; }
 .setbar #hostPw { max-width: 240px; }
 .set-source { font-size: 13px; color: var(--muted); margin-left: auto; }
 .set-source.error { color: var(--red); }
-.ed-pixel, .ed-zoom { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.ed-pixel input, .ed-zoom input { width: auto; margin: 0; padding: 0; }
+.ed-pixel, .ed-zoom, .ed-solo { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.ed-pixel input, .ed-zoom input, .ed-solo input { width: auto; margin: 0; padding: 0; }
 .ed-img img.pixel-preview { filter: blur(3px); }
 
 /* ---------- Animationen ---------- */
@@ -1999,3 +1999,4 @@ body.tv .pod-rest div { font-size: clamp(16px, 1.4vw, 28px); padding: 1vh 1.2vw;
 
 /* Mockup: Grün bleibt, aber ohne Glow-Flecken und Verlauf */
 [data-theme="graphit"], :root { --glow-1: transparent; --glow-2: transparent; --accent-2: var(--accent); }
+.ed-solo { margin-bottom: 10px; color: var(--muted); }

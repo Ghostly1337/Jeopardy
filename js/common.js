@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-21.1';
+  const APP_VERSION = '2026-12-23.1';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -55,6 +55,7 @@
         if (!cc) continue;
         const cat = base.rounds[r].categories[c];
         if (typeof cc.name === 'string') cat.name = cc.name;
+        if (typeof cc.solo === 'boolean') cat.solo = cc.solo;
         for (let row = 0; row < ROWS; row++) {
           const cl = cc.clues && cc.clues[row];
           if (!cl) continue;
@@ -115,6 +116,15 @@
     if (m) return m[1].toLowerCase();
     if (clue.mediaType === 'audio' || clue.mediaType === 'video') return clue.mediaType;
     try { return MEDIA_VIDEO_EXT.test(new URL(src).pathname) ? 'video' : 'audio'; } catch (e) { return 'audio'; }
+  }
+  // Solo-Kategorie: Es antwortet nur, wer am Zug ist – kein Buzzer, kein Klauen.
+  // Im Editor umschaltbar (cat.solo). Ohne Angabe gelten Song-Kategorien als solo: der Name
+  // („Song erraten“, „Errate den Song“) oder mindestens drei Audio-Clips.
+  const SONG_NAME_RE = /\bsongs?\b.*\berrat|\berrat.*\bsongs?\b/i;
+  function isSoloCat(cat) {
+    if (!cat) return false;
+    if (typeof cat.solo === 'boolean') return cat.solo;
+    return SONG_NAME_RE.test(cat.name || '') || (cat.clues || []).filter((cl) => mediaTypeOf(cl) === 'audio').length >= 3;
   }
   // Upload prüfen → Fehlertext oder null
   function mediaFileError(file) {
@@ -752,6 +762,8 @@
         noHint: hintType(clue) === 'none',
         judged: cur.judged || {},
         buzz: cur.buzz || { open: false, winner: null },
+        race: !!cur.mediaRace, // Clip-Frage: Buzzer öffnet erst mit dem Clip, niemand ist vorher dran
+        solo: !!cur.solo,
         // Restzeit statt Uhrzeit, damit abweichende Geräteuhren egal sind
         timer: cur.timer
           ? { remaining: Math.max(0, cur.timer.endsAt - Date.now()), total: cur.timer.total }
@@ -1254,7 +1266,7 @@
     APP_VERSION, CATS, ROWS, ROUNDS, SET_KEY,
     pointsFor, defaultSet, normalizeSet, defaultState,
     loadSet, saveSet, loadState, saveState,
-    safeMedia, mediaTypeOf, mediaFileError, MEDIA_LIMITS, roomCode, newRoomCode, peerId, joinUrl, parseSetFile, checkSet, isBlankClue, MAX_SET_FILE_BYTES, publicState, escapeHtml, safeColor, safeNum, renderScores,
+    safeMedia, mediaTypeOf, isSoloCat, mediaFileError, MEDIA_LIMITS, roomCode, newRoomCode, peerId, joinUrl, parseSetFile, checkSet, isBlankClue, MAX_SET_FILE_BYTES, publicState, escapeHtml, safeColor, safeNum, renderScores,
     THEMES, getTheme, applyTheme, setTheme,
     penaltyFor, stealFor, sfx, startTimerMusic, stopTimerMusic, timerMusicOn, soundOn, setSoundOn, unlockAudio, audioUnlocked, renderTimer,
     TIMER_MS: 15000,

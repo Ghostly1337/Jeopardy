@@ -59,7 +59,7 @@ test('Editor: Prüfbericht, Board-Ansicht und Vorschau', async (t) => {
     await ed.locator('#edBoard .cell.cat').nth(1).click();
     // erst neu laden, wenn genau diese Änderung auf dem Server liegt (gespeichert wird verzögert)
     const savedOnServer = ed.waitForResponse((r) => r.url().includes('/api/sets') && r.request().method() !== 'GET' && (r.request().postData() || '').includes('Gaming'), { timeout: 15000 });
-    await ed.locator('#drawer input').fill('Gaming');
+    await ed.locator('#drawer .ed-label input').fill('Gaming');
     await ed.waitForFunction(() => document.querySelectorAll('#edBoard .cell.cat')[1].textContent === 'Gaming');
     await savedOnServer;
     await ed.reload();

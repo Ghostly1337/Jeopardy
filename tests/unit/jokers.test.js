@@ -58,6 +58,8 @@ test('whoIsUp: wer gerade antworten muss', () => {
   assert.equal(J.whoIsUp(cur(), 'a'), 'a');
   assert.equal(J.whoIsUp(cur({ buzz: { open: true } }), 'a'), null);
   assert.equal(J.whoIsUp(cur({ buzz: { arming: true } }), 'a'), null, 'Pixel-Rennen: erst nach dem Buzz');
+  assert.equal(J.whoIsUp(cur({ race: true }), 'a'), null, 'Clip-Rennen: vor dem Start ist niemand dran');
+  assert.equal(J.whoIsUp(cur({ mediaRace: true, buzz: { winner: 'b' } }), 'a'), 'b', 'Clip-Rennen: nach dem Buzz schon');
   assert.equal(J.whoIsUp(cur({ judged: { a: 'wrong' }, buzz: { winner: 'b' } }), 'a'), 'b');
   assert.equal(J.whoIsUp(cur({ judged: { a: 'wrong' } }), 'a'), null);
   assert.equal(J.whoIsUp(cur({ jokers: { pass: { from: 'a', to: 'b' } } }), 'a'), 'b');

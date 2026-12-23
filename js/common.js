@@ -117,7 +117,7 @@
     if (clue.mediaType === 'audio' || clue.mediaType === 'video') return clue.mediaType;
     try { return MEDIA_VIDEO_EXT.test(new URL(src).pathname) ? 'video' : 'audio'; } catch (e) { return 'audio'; }
   }
-  // Solo-Kategorie: Es antwortet nur, wer am Zug ist – kein Buzzer, kein Klauen.
+  // Solo-Kategorie: Zuerst antwortet nur, wer am Zug ist (kein Buzzer-Rennen). Nach ✗ wird normal geklaut.
   // Im Editor umschaltbar (cat.solo). Ohne Angabe gelten Song-Kategorien als solo: der Name
   // („Song erraten“, „Errate den Song“) oder mindestens drei Audio-Clips.
   const SONG_NAME_RE = /\bsongs?\b.*\berrat|\berrat.*\bsongs?\b/i;
@@ -763,7 +763,6 @@
         judged: cur.judged || {},
         buzz: cur.buzz || { open: false, winner: null },
         race: !!cur.mediaRace, // Clip-Frage: Buzzer öffnet erst mit dem Clip, niemand ist vorher dran
-        solo: !!cur.solo,
         // Restzeit statt Uhrzeit, damit abweichende Geräteuhren egal sind
         timer: cur.timer
           ? { remaining: Math.max(0, cur.timer.endsAt - Date.now()), total: cur.timer.total }

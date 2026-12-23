@@ -42,35 +42,33 @@ test('Solo-Kategorie und Buzzer nach dem Aufdecken', async (t) => {
   await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 2);
   const cell = (cat, row) => host.locator('.cell.val').nth(row * 6 + cat);
 
-  await t.test('Song: kein Buzzer, auch nicht nach dem Start des Clips; nur Anna wird gewertet', async () => {
+  await t.test('Song: am Anfang ist nur Anna dran, der Start des Clips öffnet keinen Buzzer', async () => {
     await cell(0, 0).click();
-    await info(anna, 'Solo: Nur du antwortest');
-    await info(ben, 'Solo: Nur Anna antwortet');
-    assert.match(await host.textContent('#clueMeta'), /Solo/);
-    assert.ok(await host.isHidden('#buzzBtn'));
+    await info(anna, 'Du bist am Zug: einfach antworten');
     await host.click('#mediaPlay');
     await ben.waitForFunction(() => !document.getElementById('playerMedia').paused);
     await ben.waitForTimeout(500);
-    for (const p of [anna, ben]) assert.ok(await p.isHidden('#buzzer'));
-    assert.deepEqual(await host.locator('.jrow .name').allTextContents(), ['Anna']);
+    assert.ok(await ben.isVisible('#buzzer.wait'));
+    assert.ok(await anna.isVisible('#buzzer.mine'));
   });
 
-  await t.test('Falsch: niemand kann klauen', async () => {
-    await host.locator('.jrow .red').click();
-    await scores(host, '-50,0');
-    await ben.waitForTimeout(600);
-    assert.ok(await ben.isHidden('#buzzer'));
-    assert.equal(await host.locator('.jrow .green').count(), 0);
-    await host.click('#reveal');
-    await ben.waitForFunction(() => document.getElementById('a').textContent !== '');
+  await t.test('Falsch: Buzzer öffnet für die anderen, Ben klaut für halbe Punkte', async () => {
+    await host.locator('.jrow').first().locator('.red').click();
+    await ben.waitForSelector('#buzzer.live');
+    await anna.waitForSelector('#buzzer', { state: 'hidden' });
+    await ben.waitForTimeout(250);
+    await ben.click('#buzzer');
+    await host.waitForSelector('.jrow.buzzed .name:text-is("⚡ Ben")', { timeout: 6000 });
+    await host.locator('.jrow.buzzed .green').click();
+    await scores(host, '-50,50');
     await host.click('#close');
   });
 
   await t.test('Nächster Song: Ben ist dran und bekommt den vollen Wert', async () => {
     await cell(0, 1).click();
-    await info(ben, 'Solo: Nur du antwortest');
-    await host.locator('.jrow .green').click();
-    await scores(host, '-50,200');
+    await info(ben, 'Du bist am Zug: einfach antworten');
+    await host.locator('.jrow').nth(1).locator('.green').click();
+    await scores(host, '-50,250');
     await host.click('#close');
   });
 

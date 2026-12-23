@@ -37,7 +37,7 @@ Board 2 (200–1000) ist insgesamt schwerer als Board 1.
 
 ## Projekt
 - Statische Seite (HTML/CSS/JS), ausgeliefert von `server.mjs` (nutzt `middleware.js` und `lib/`), `Dockerfile` für Coolify. Host und Spieler sind nur über das WebSocket-Relay verbunden (`lib/ws-hub.mjs`, Client: `js/net.js`). WebRTC/PeerJS, das HTTP-Relay und alles für Vercel (`api/`, `vercel.json`) wurden im Dez. 2026 entfernt – nicht wieder einbauen.
-- Buzzer nur dort, wo man ihn braucht (Wunsch von Alexej, 23.12.2026): zu nach dem Aufdecken, „Dran!“ statt Buzzer für den Spieler am Zug. Song-Kategorien sind solo (`isSoloCat` in `js/common.js`, im Editor je Kategorie umschaltbar): nur wer am Zug ist, antwortet, kein Klauen.
+- Buzzer nur dort, wo man ihn braucht (Wunsch von Alexej, 23.12.2026): zu nach dem Aufdecken, „Dran!“ statt Buzzer für den Spieler am Zug. Song-Kategorien sind solo (`isSoloCat` in `js/common.js`, im Editor je Kategorie umschaltbar): zuerst antwortet nur, wer am Zug ist, erst nach ✗ öffnet der Buzzer zum Klauen.
 - Tests: `npm test` (Unit + Browser über das WebSocket-Relay). Die CI führt dasselbe aus.
 - Bei jeder Änderung an `js/` die `APP_VERSION` in `js/common.js` hochzählen: Handys mit altem Stand laden sich dann im Spiel selbst neu.
 - Quizfragen nie ins Repo committen (öffentlich, Spieler könnten Antworten finden).

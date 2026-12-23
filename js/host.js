@@ -138,7 +138,8 @@
     // zuerst erkennt, darf antworten (sonst könnte der Spieler am Zug einfach abwarten)
     const clue = set.rounds[r].categories[cat].clues[row];
     const kind = J.CLUE_KINDS.includes(clue.kind) ? clue.kind : 'normal';
-    // Solo-Kategorie (z. B. „Song erraten“): Nur wer am Zug ist, antwortet – der Buzzer bleibt zu
+    // Solo-Kategorie (z. B. „Song erraten“): Kein Buzzer-Rennen – zuerst antwortet, wer am Zug ist,
+    // geklaut wird nach ✗ wie bei normalen Fragen
     const solo = kind === 'normal' && !!state.turn && J.isSoloCat(set.rounds[r].categories[cat]);
     const race = !solo && J.pixelLevel(clue, { revealed: false }) != null && state.players.length > 0;
     // Fragen mit Clip sind ebenfalls ein Buzzer-Rennen – der Buzzer öffnet aber erst, wenn der Host
@@ -149,7 +150,6 @@
         round: r, cat, row, revealed: false, judged: {}, kind,
         buzz: race ? { open: false, winner: null, arming: true } : closedBuzz(), timer: null,
         ...(mediaRace ? { mediaRace: true } : {}),
-        ...(solo ? { solo: true } : {}),
       };
       // Schätzfrage / Reihenfolge: alle geben am Handy ab, du löst auf
       if (kind === 'estimate') state.current.est = { guesses: {} };
@@ -308,7 +308,7 @@
     const special = J.isSpecialKind(cur.kind);
     box.hidden = !special;
     $('judge').hidden = special;
-    $('buzzBtn').hidden = special || !!cur.solo;
+    $('buzzBtn').hidden = special;
     $('reveal').hidden = special;
     $('resolveBtn').hidden = !special || cur.revealed;
     if (!special) return;
@@ -491,7 +491,7 @@
     // Geklaut: Hat schon jemand falsch geantwortet, gibt es für die richtige Antwort nur die Hälfte
     const stolen = Object.values(judged).includes('wrong');
     const gain = stolen ? J.stealFor(cur.round, cur.row) : value;
-    $('clueMeta').textContent = `${cat.name} – ${value}` + (cur.solo ? ' · Solo' : '') + (cur.revealed ? ' · Antwort ist für Spieler sichtbar' : '');
+    $('clueMeta').textContent = `${cat.name} – ${value}` + (cur.revealed ? ' · Antwort ist für Spieler sichtbar' : '');
     $('clueQ').textContent = clue.q;
     // Verpixelt: Host sieht dasselbe wie die Spieler (die Antwort steht ja darunter)
     const lvl = J.pixelLevel(clue, cur);
@@ -520,13 +520,9 @@
     const buzz = cur.buzz || (cur.buzz = { open: false, winner: null });
     const jk = cur.jokers || {};
     const pass = jk.pass && !Object.keys(judged).length ? jk.pass : null;
-    // Solo: gewertet wird nur, wer am Zug ist (oder an wen weitergegeben wurde)
-    const answerer = cur.solo ? (pass ? pass.to : state.turn) : null;
     const status = $('buzzStatus');
     if (solved) {
       status.textContent = '';
-    } else if (cur.solo) {
-      status.textContent = !cur.revealed && !Object.keys(judged).length ? `Solo: Nur ${nameOf(answerer)} antwortet, kein Buzzer` : '';
     } else if (buzz.arming) {
       status.textContent = '🔔 Buzzer öffnet gleich …';
     } else if (cur.mediaRace && !cur.revealed && !buzz.winner && !Object.keys(judged).length) {
@@ -566,7 +562,6 @@
     }
     state.players.forEach((p) => {
       const verdict = judged[p.id];
-      if (cur.solo && !verdict && (p.id !== answerer || Object.keys(judged).length)) return;
       const rowEl = document.createElement('div');
       const isWinner = (buzz.winner === p.id || (pass && pass.to === p.id && !buzz.winner)) && !verdict;
       const double = (jk.double || []).includes(p.id);
@@ -617,9 +612,9 @@
           state.current.judged[p.id] = 'wrong';
           stat(p.id).wrong++;
           state.current.timer = null;
-          // Klauen: Buzzer öffnet für alle, die noch nicht gewertet wurden – aber nicht bei Solo-Fragen
-          // und nicht, wenn die Lösung schon zu sehen ist
-          opened = !cur.solo && !cur.revealed && unjudged().length > 0;
+          // Klauen: Buzzer öffnet für alle, die noch nicht gewertet wurden – aber nicht,
+          // wenn die Lösung schon zu sehen ist
+          opened = !cur.revealed && unjudged().length > 0;
           state.current.buzz = opened ? { open: false, winner: null, arming: true } : closedBuzz();
         });
         sound('wrong');

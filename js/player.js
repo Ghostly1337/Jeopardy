@@ -658,7 +658,7 @@
     // Wer bei dieser Frage noch antworten darf, sieht den Buzzer die ganze Zeit –
     // grau, solange er zu ist. Drücken auf den grauen Knopf sperrt kurz (gegen Dauer-Hämmern).
     const special = J.isSpecialKind(cur.kind);
-    const eligible = isPlayer && !judged[me] && !solved && !cur.revealed && !special && !cur.solo;
+    const eligible = isPlayer && !judged[me] && !solved && !cur.revealed && !special;
     const canBuzz = eligible && buzz.open;
     // Reaktionszeit startet, sobald der Knopf hier scharf wird (Netzlaufzeit zählt nicht)
     if (canBuzz && shownId !== buzz.id) {
@@ -714,9 +714,6 @@
       text = cur.jokers.pass.to === me
         ? `👉 ${pn(cur.jokers.pass.from)} gibt an dich weiter – du bist dran!`
         : `👉 ${pn(cur.jokers.pass.from)} gibt weiter an ${pn(cur.jokers.pass.to)}`;
-    } else if (cur.solo) {
-      const up = J.whoIsUp(cur, last.turn);
-      text = !up ? '' : up === me ? 'Solo: Nur du antwortest' : `Solo: Nur ${pName(up)} antwortet`;
     } else if (answering) {
       text = 'Du bist am Zug: einfach antworten';
     } else if (banned) {
@@ -734,7 +731,7 @@
     }
     info.textContent = text;
     info.hidden = !text;
-    info.classList.toggle('mine', buzz.winner === me || answering || (!!cur.solo && J.whoIsUp(cur, last.turn) === me));
+    info.classList.toggle('mine', buzz.winner === me || answering);
   }
 
   function lockBuzzer() {

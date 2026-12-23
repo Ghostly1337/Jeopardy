@@ -328,13 +328,13 @@
   function soloBox(cat) {
     const l = document.createElement('label');
     l.className = 'ed-solo';
-    l.title = 'Nur wer am Zug ist, antwortet: kein Buzzer, kein Klauen. „Song erraten“ und Kategorien mit mindestens drei Audio-Clips sind von selbst solo.';
+    l.title = 'Zuerst antwortet nur, wer am Zug ist. Erst nach einer falschen Antwort dürfen die anderen buzzern und klauen. „Song erraten“ und Kategorien mit mindestens drei Audio-Clips sind von selbst solo.';
     const box = document.createElement('input');
     box.type = 'checkbox';
     l.refresh = () => { box.checked = J.isSoloCat(cat); }; // Name geändert → Vorgabe kann sich ändern
     l.refresh();
     box.addEventListener('change', () => { cat.solo = box.checked; persist(); });
-    l.append(box, ' Solo, ohne Buzzer');
+    l.append(box, ' Solo: erst nach ✗ buzzern');
     return l;
   }
 

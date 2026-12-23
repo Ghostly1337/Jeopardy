@@ -199,7 +199,7 @@ test('Handy-Layout', async (t) => {
 
       // Frage offen: Buzzer liegt komplett im sichtbaren Bereich
       await host.locator('.cell.val').first().click();
-      await p.waitForSelector('#buzzer.wait');
+      await p.waitForSelector('#buzzer:not([hidden])');
       const box = await p.locator('#buzzer').boundingBox();
       assert.ok(box.y >= 0 && box.y + box.height <= vp.height, 'Buzzer sichtbar: ' + JSON.stringify(box));
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

@@ -311,8 +311,9 @@
         name.value = cat.name;
         name.placeholder = 'Kategorie';
         name.dataset.cat = c;
-        name.addEventListener('input', () => { cat.name = name.value; persist(); });
-        col.appendChild(name);
+        const solo = soloBox(cat);
+        name.addEventListener('input', () => { cat.name = name.value; solo.refresh(); persist(); });
+        col.append(name, solo);
         cat.clues.forEach((clue, row) => col.appendChild(clueBox(cat, clue, c, row)));
         grid.appendChild(col);
       });
@@ -321,6 +322,20 @@
       renderDrawer();
     }
     refreshChecks();
+  }
+
+  // Häkchen „Solo“ je Kategorie. Song-Kategorien sind von selbst solo, bis man es umstellt.
+  function soloBox(cat) {
+    const l = document.createElement('label');
+    l.className = 'ed-solo';
+    l.title = 'Zuerst antwortet nur, wer am Zug ist. Erst nach einer falschen Antwort dürfen die anderen buzzern und klauen. „Song erraten“ und Kategorien mit mindestens drei Audio-Clips sind von selbst solo.';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    l.refresh = () => { box.checked = J.isSoloCat(cat); }; // Name geändert → Vorgabe kann sich ändern
+    l.refresh();
+    box.addEventListener('change', () => { cat.solo = box.checked; persist(); });
+    l.append(box, ' Solo: erst nach ✗ buzzern');
+    return l;
   }
 
   // ---------- Prüfbericht ----------
@@ -524,9 +539,10 @@
       const inp = document.createElement('input');
       inp.value = cat.name;
       inp.placeholder = 'Kategorie';
-      inp.addEventListener('input', () => { cat.name = inp.value; h.textContent = inp.value.trim() || `Kategorie ${sel.cat + 1}`; persist(); });
+      const solo = soloBox(cat);
+      inp.addEventListener('input', () => { cat.name = inp.value; solo.refresh(); h.textContent = inp.value.trim() || `Kategorie ${sel.cat + 1}`; persist(); });
       l.append(t, inp);
-      d.appendChild(l);
+      d.append(l, solo);
       return;
     }
     d.appendChild(clueBox(cat, cat.clues[sel.row], sel.cat, sel.row, true));

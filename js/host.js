@@ -136,12 +136,15 @@
     }
     // Verpixelte Bilder: Buzzer-Rennen – der Buzzer öffnet sofort für alle, wer das Bild
     // zuerst erkennt, darf antworten (sonst könnte der Spieler am Zug einfach abwarten)
-    const race = J.pixelLevel(set.rounds[r].categories[cat].clues[row], { revealed: false }) != null && state.players.length > 0;
     const clue = set.rounds[r].categories[cat].clues[row];
     const kind = J.CLUE_KINDS.includes(clue.kind) ? clue.kind : 'normal';
+    // Solo-Kategorie (z. B. „Song erraten“): Kein Buzzer-Rennen – zuerst antwortet, wer am Zug ist,
+    // geklaut wird nach ✗ wie bei normalen Fragen
+    const solo = kind === 'normal' && !!state.turn && J.isSoloCat(set.rounds[r].categories[cat]);
+    const race = !solo && J.pixelLevel(clue, { revealed: false }) != null && state.players.length > 0;
     // Fragen mit Clip sind ebenfalls ein Buzzer-Rennen – der Buzzer öffnet aber erst, wenn der Host
     // den Clip startet (sonst könnte man einfach abwarten, bis alles zu sehen/hören ist)
-    const mediaRace = !race && kind === 'normal' && !!J.safeMedia(clue.media) && state.players.length > 0;
+    const mediaRace = !solo && !race && kind === 'normal' && !!J.safeMedia(clue.media) && state.players.length > 0;
     mutate(`Frage ${J.pointsFor(r, row)} „${set.rounds[r].categories[cat].name}“ geöffnet`, () => {
       state.current = {
         round: r, cat, row, revealed: false, judged: {}, kind,
@@ -192,7 +195,7 @@
   function handleBuzz(conn, msg) {
     const cur = state.current;
     const pid = conn.playerId;
-    if (!cur || !cur.buzz || !cur.buzz.open || !pid) return;
+    if (!cur || !cur.buzz || !cur.buzz.open || cur.revealed || !pid) return;
     if (msg.id !== cur.buzz.id) return;
     if (!state.players.some((p) => p.id === pid) || (cur.judged || {})[pid]) return;
     // Handy-Zeit gegen die eigene Messung prüfen (gefälschte „101 ms“ werden hochgesetzt)
@@ -410,7 +413,7 @@
     const fixed = window.JEOP_BUZZ_DELAY_MS;
     const delay = fixed != null ? fixed : J.BUZZ_PAUSE_MIN_MS + J.cryptoRandom() * (J.BUZZ_PAUSE_MAX_MS - J.BUZZ_PAUSE_MIN_MS);
     setTimeout(() => {
-      if (state.current !== cur || !cur.buzz || !cur.buzz.arming) return;
+      if (state.current !== cur || cur.revealed || !cur.buzz || !cur.buzz.arming) return;
       cur.buzz = openBuzz();
       commit();
       sound('buzzopen');
@@ -421,7 +424,7 @@
   // Clip-Frage: Sobald der Host den Clip startet, öffnet der Buzzer (nach der zufälligen Pause) für alle
   function mediaStarted() {
     const cur = state.current;
-    if (!cur || !cur.mediaRace || !cur.buzz || cur.buzz.open || cur.buzz.arming || cur.buzz.winner) return;
+    if (!cur || !cur.mediaRace || cur.revealed || !cur.buzz || cur.buzz.open || cur.buzz.arming || cur.buzz.winner) return;
     const judged = cur.judged || {};
     if (Object.values(judged).includes('right') || !unjudged().length) return;
     cur.buzz = { open: false, winner: null, arming: true };
@@ -522,7 +525,7 @@
       status.textContent = '';
     } else if (buzz.arming) {
       status.textContent = '🔔 Buzzer öffnet gleich …';
-    } else if (cur.mediaRace && !buzz.winner && !Object.keys(judged).length) {
+    } else if (cur.mediaRace && !cur.revealed && !buzz.winner && !Object.keys(judged).length) {
       status.textContent = '▶ Starte den Clip – dann öffnet der Buzzer für alle';
     } else if (buzz.open) {
       status.textContent = stolen
@@ -546,7 +549,7 @@
     $('jokerStatus').textContent = jparts.join(' · ');
     $('jokerStatus').hidden = !jparts.length;
     $('buzzBtn').textContent = buzz.open ? 'Buzzer schließen' : 'Buzzer öffnen';
-    $('buzzBtn').disabled = solved;
+    $('buzzBtn').disabled = solved || cur.revealed;
     $('timerBtn').textContent = cur.timer ? '⏱ Neu starten' : '⏱ 15 s Timer';
     $('timerStop').hidden = !cur.timer;
     if (cur.timer) J.renderTimer($('timerBox'), Math.max(0, cur.timer.endsAt - Date.now()), cur.timer.total);
@@ -609,8 +612,9 @@
           state.current.judged[p.id] = 'wrong';
           stat(p.id).wrong++;
           state.current.timer = null;
-          // Klauen: Buzzer öffnet für alle, die noch nicht gewertet wurden
-          opened = unjudged().length > 0;
+          // Klauen: Buzzer öffnet für alle, die noch nicht gewertet wurden – aber nicht,
+          // wenn die Lösung schon zu sehen ist
+          opened = !cur.revealed && unjudged().length > 0;
           state.current.buzz = opened ? { open: false, winner: null, arming: true } : closedBuzz();
         });
         sound('wrong');
@@ -764,7 +768,12 @@
 
   // ---------- Buttons ----------
   $('reveal').addEventListener('click', () => {
-    mutate('Antwort aufgedeckt', () => { state.current.revealed = true; });
+    mutate('Antwort aufgedeckt', () => {
+      const cur = state.current;
+      cur.revealed = true;
+      // Lösung ist sichtbar: Buzzer zu. Wer schon gebuzzert hat, bleibt dran und wird noch gewertet
+      if (!cur.buzz || !cur.buzz.winner) cur.buzz = closedBuzz();
+    });
     sound('reveal');
   });
   function renderSoundToggle() {

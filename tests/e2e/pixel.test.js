@@ -102,7 +102,7 @@ test('Verpixeltes Bild wird schrittweise schärfer', async (t) => {
     await host.locator('.cell.val').nth(2).click();
     await p.waitForFunction(() => document.getElementById('q').textContent === 'Frage für 100');
     await p.waitForTimeout(600);
-    assert.ok(await p.isVisible('#buzzer.wait'));
+    assert.ok(await p.isVisible('#buzzer.mine')); // einziger Spieler = am Zug
     assert.equal(await host.isHidden('#buzzStatus'), true);
     await host.click('#cancel');
   });

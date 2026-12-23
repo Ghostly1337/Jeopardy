@@ -20,9 +20,10 @@ Browser-Jeopardy mit zwei Runden (je 6 Kategorien × 5 Felder; Runde 1: 100–50
 - Feld anklicken → Frage öffnet sich bei allen; nur du siehst die Antwort.
 - Pro Spieler/Team **✓ +Wert** (richtig) oder **✗ −halber Wert** (falsch). Jeder wird pro Frage nur einmal gewertet, nur einer kann richtig liegen. Fehler korrigierst du mit *Rückgängig*.
 - **Buzzer zum Klauen**: Nach einem ✗ öffnet sich der Buzzer – nach einer **zufälligen Pause** (0,5–1,5 s) – für alle, die noch nicht gewertet wurden. **Geklaut bringt nur die halben Punkte.**
-  - Der Buzzer ist während der Frage **immer sichtbar**, aber grau („Noch nicht“), solange er zu ist. Wer zu früh drückt, ist **1 Sekunde gesperrt** – Dauer-Hämmern sperrt sich also selbst aus.
+  - Wer am Zug ist, sieht „Dran!“ und antwortet einfach. Bei allen anderen ist der Buzzer während der Frage **sichtbar**, aber grau („Noch nicht“), solange er zu ist. Wer zu früh drückt, ist **1 Sekunde gesperrt** – Dauer-Hämmern sperrt sich also selbst aus.
   - Es zählt die **Reaktionszeit** auf dem eigenen Gerät, nicht wessen Signal zuerst ankommt: Eine langsame Internetleitung ist kein Nachteil. Reaktionen unter 0,1 s gelten als Frühstart.
-  - Manuell öffnen/schließen geht auch.
+  - Manuell öffnen/schließen geht auch. Sobald die Lösung aufgedeckt ist, geht der Buzzer zu und bleibt zu.
+- **Solo-Kategorie** (Häkchen „Solo: erst nach ✗ buzzern“ je Kategorie im Editor): Zuerst antwortet nur, wer am Zug ist, auch bei Clips und verpixelten Bildern. Erst nach einem ✗ öffnet der Buzzer zum Klauen. „Song erraten“ und Kategorien mit mindestens drei Audio-Clips sind von selbst solo.
 - **Besondere Fragearten** (im Editor pro Feld einstellbar):
   - 🔍 **Zoom-Bild** (Häkchen „Zoom“ beim Bild): startet als kleiner Ausschnitt (ein Zwölftel der Bildbreite) und zoomt mit 🔍 in vier Stufen heraus; Buzzer-Rennen wie bei verpixelten Bildern. Spieler bekommen nur den Ausschnitt. Der Startpunkt ist die Bildmitte (in der JSON per `"zoomAt": {"x": 0.3, "y": 0.6}` änderbar).
   - 🔢 **Schätzfrage** (Antwort = Zahl): Alle tippen gleichzeitig am Handy eine Zahl, die Tipps bleiben bis zum Auflösen geheim. Wer am nächsten dran ist (bei Gleichstand alle), bekommt die Punkte – kein Abzug für die anderen. Ergebnisliste auf allen Bildschirmen.

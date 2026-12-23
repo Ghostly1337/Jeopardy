@@ -72,3 +72,18 @@ test('publicState: Spieler erfahren nur die Art des Clips, nicht die Daten', () 
   st.current.row = 1;
   assert.equal(J.publicState(set, st).current.media, null);
 });
+
+test('isSoloCat: Song-Kategorien von selbst, sonst nach Häkchen', () => {
+  const audio = { media: 'https://x.example/a.mp3' };
+  const video = { media: 'https://x.example/a.mp4' };
+  assert.equal(J.isSoloCat({ name: 'Song erraten', clues: [] }), true);
+  assert.equal(J.isSoloCat({ name: 'Errate den Song', clues: [] }), true);
+  assert.equal(J.isSoloCat({ name: 'Songtexte', clues: [{}] }), false);
+  assert.equal(J.isSoloCat({ name: 'Intros', clues: [audio, audio, audio] }), true);
+  assert.equal(J.isSoloCat({ name: 'Gemischt', clues: [audio, audio, video, {}] }), false);
+  assert.equal(J.isSoloCat({ name: 'Song erraten', solo: false, clues: [audio, audio, audio] }), false);
+  assert.equal(J.isSoloCat({ name: 'Mathe', solo: true, clues: [] }), true);
+  const set = J.normalizeSet({ rounds: [{ categories: [{ name: 'A', solo: true }, { name: 'B', solo: 'ja' }] }] });
+  assert.equal(set.rounds[0].categories[0].solo, true);
+  assert.equal('solo' in set.rounds[0].categories[1], false);
+});

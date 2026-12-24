@@ -82,3 +82,48 @@ test('Verbindungsabbruch heilt sich selbst', async () => {
   await host.context().close();
   await p.context().close();
 });
+
+// Schwaches WLAN, Standby, Funkloch: Die Verbindung soll das aushalten bzw. sofort wieder da sein.
+test('War der Host selbst kurz weg, bleiben alle Spieler verbunden', async () => {
+  const { host, code } = await openHost(env, { names: ['Anna'] });
+  const p = await joinPlayer(env, code, { pick: 'Anna' });
+  await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 1);
+  const open = await host.evaluate(() => {
+    const peer = window.__peer;
+    const age = (ms) => peer.conns.forEach((c) => { c.lastSeen = Date.now() - ms; });
+    const res = {};
+    age(30000); peer.lastSweep = Date.now(); peer._sweep(); // Spieler 30 s still (Funkloch)
+    res.still = peer.conns.size;
+    age(90000); peer.lastSweep = Date.now() - 90000; peer._sweep(); // Host war 90 s im Standby
+    res.slept = peer.conns.size;
+    age(90000); peer.lastSweep = Date.now(); peer._sweep(); // Spieler wirklich weg
+    res.gone = peer.conns.size;
+    return res;
+  });
+  assert.deepEqual(open, { still: 1, slept: 1, gone: 0 });
+  await host.context().close();
+  await p.context().close();
+});
+
+test('Handy wacht auf: tote Leitung wird sofort ersetzt, lebende bleibt', async () => {
+  const { host, code } = await openHost(env, { names: ['Anna'] });
+  const p = await joinPlayer(env, code, { pick: 'Anna' });
+  await host.waitForFunction(() => document.querySelectorAll('#players .device').length === 1);
+
+  await p.evaluate(() => { window.__old = window.__jeopConn; document.dispatchEvent(new Event('visibilitychange')); });
+  await p.waitForTimeout(2000);
+  assert.ok(await p.evaluate(() => window.__old === window.__jeopConn && window.__old.ready), 'lebende Verbindung bleibt');
+
+  await p.evaluate(() => {
+    window.__old.ws.onmessage = null; // Leitung ist tot, ohne dass der Browser es merkt
+    window.__old.lastFrame = Date.now() - 60000;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await p.waitForFunction(() => window.__jeopConn !== window.__old && window.__jeopConn.open, null, { timeout: 8000 });
+  await host.locator('.cell.val').nth(0).click();
+  await p.waitForSelector('#overlay.show');
+  assert.equal(await p.textContent('#me'), 'Du: Anna');
+  assert.deepEqual(env.allErrors, []);
+  await host.context().close();
+  await p.context().close();
+});

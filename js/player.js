@@ -964,6 +964,14 @@
     });
   }
 
+  // Handy-Bildschirm wach halten: Geht er aus, pausiert das Handy die Seite und die Verbindung bricht ab
+  J.keepAwake();
+  // Wieder da (Bildschirm an, Netz zurück): sofort verbinden statt auf den nächsten Versuch zu warten
+  J.onWake(() => {
+    if (!peer) return;
+    if (conn && conn.closed) { clearTimeout(retryTimer); connect(); } else peer.wake();
+  });
+
   function startPeer() {
     if (!J.net.available()) {
       setStatus('Server nicht erreichbar', false);

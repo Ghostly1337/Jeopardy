@@ -240,7 +240,7 @@ export async function startServer({
  */
 export function attachWs(server, hub, authorize) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: WS_LIMITS.maxFrameBytes, perMessageDeflate: false });
-  const alive = new WeakMap();
+  const seen = new WeakMap(); // letztes Lebenszeichen je Verbindung
   server.on('upgrade', async (req, socket, head) => {
     const reject = (status) => {
       socket.write(`HTTP/1.1 ${status} ${http.STATUS_CODES[status] || ''}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -251,12 +251,13 @@ export function attachWs(server, hub, authorize) {
       const auth = await authorize(req);
       if (auth.status) return reject(auth.status);
       wss.handleUpgrade(req, socket, head, async (ws) => {
-        alive.set(ws, true);
-        ws.on('pong', () => alive.set(ws, true));
+        seen.set(ws, Date.now());
+        ws.on('pong', () => seen.set(ws, Date.now()));
         // Nachrichten, die schon vor dem Anmelden der Verbindung im Hub eintreffen, nicht verlieren
         let ready = false;
         const early = [];
         ws.on('message', (data, isBinary) => {
+          seen.set(ws, Date.now()); // jede Nachricht zählt, nicht nur die Antwort auf den Ping
           if (isBinary) return ws.close(4400, 'text only');
           const text = data.toString('utf8');
           if (ready) hub.message(ws, text);
@@ -278,8 +279,7 @@ export function attachWs(server, hub, authorize) {
   // Tote Verbindungen erkennen (Ping/Pong) und Lebenszeichen an die Browser schicken
   const timer = setInterval(() => {
     wss.clients.forEach((ws) => {
-      if (!alive.get(ws)) return ws.terminate();
-      alive.set(ws, false);
+      if (Date.now() - seen.get(ws) > WS_LIMITS.deadAfterMs) return ws.terminate();
       try { ws.ping(); } catch (e) {}
     });
     hub.keepalive();

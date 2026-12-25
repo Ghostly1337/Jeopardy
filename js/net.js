@@ -7,7 +7,8 @@
   const PING = 'api/ping';
   const HOST_TOKEN_KEY = 'jeopardy.hostToken';
   const HEARTBEAT_MS = 5000;     // Spieler melden sich regelmäßig beim Host
-  const CONN_TIMEOUT_MS = 20000; // so lange ohne Lebenszeichen → Verbindung gilt als weg
+  const CONN_TIMEOUT_MS = 20000; // Leitung zu bzw. Host weg: nach dieser Zeit gilt die Verbindung als beendet
+  const PEER_TIMEOUT_MS = 45000; // Host: so lange ohne Lebenszeichen eines Spielers → Gerät gilt als weg
   const RETRY_MS = 1500;
 
   const randomId = (n = 16) => {
@@ -84,6 +85,7 @@
       this.destroyed = false;
       this.disconnected = true;
       this.pending = [];
+      this.lastSweep = Date.now();
       this.sweep = setInterval(() => this._sweep(), HEARTBEAT_MS);
     }
     _online(ok) {
@@ -109,12 +111,22 @@
         return;
       }
       c.lastSeen = Date.now();
+      c.goneAt = 0;
       if (body.t === 'data') c.emit('data', body.d);
       else if (body.t === 'close') c._closed();
     }
     _sweep() {
-      const limit = Date.now() - CONN_TIMEOUT_MS;
-      this.conns.forEach((c) => { if (c.lastSeen < limit) c._closed(); });
+      // War der Host selbst weg (Standby, Hintergrund, Funkloch), konnte er nichts hören:
+      // nicht alle Spieler trennen, sondern ab jetzt neu zählen.
+      const now = Date.now();
+      const slept = now - this.lastSweep > HEARTBEAT_MS * 2;
+      this.lastSweep = now;
+      if (slept || this.disconnected) { this.conns.forEach((c) => { c.lastSeen = now; if (c.goneAt) c.goneAt = now; }); return; }
+      const limit = now - PEER_TIMEOUT_MS;
+      this.conns.forEach((c) => {
+        // Leitung nachweislich zu (Seite geschlossen, Netz weg): kürzer warten als bei einer stillen
+        if (c.lastSeen < limit || (c.goneAt && now - c.goneAt > CONN_TIMEOUT_MS)) c._closed();
+      });
     }
     // Gleiche Nachricht an alle offenen Verbindungen → nur einmal als Rundsendung schicken
     _queueTo(id, body) {
@@ -152,7 +164,23 @@
   // leitet danach sofort weiter und schickt alle 10 s ein Lebenszeichen ('ka'). Bricht die Verbindung
   // ab (Funkloch, Handy im Hintergrund), baut sie sich von selbst neu auf – mit derselben Kennung,
   // so dass Host und Spieler davon kaum etwas merken.
-  const KA_TIMEOUT_MS = 25000; // so lange ohne Lebenszeichen vom Server → Verbindung neu aufbauen
+  const KA_TIMEOUT_MS = 25000; // Host: so lange ohne Lebenszeichen vom Server → Verbindung neu aufbauen
+  // Spieler warten länger: Solange ein Clip über schwaches WLAN lädt, kommt nichts anderes durch
+  const KA_TIMEOUT_PLAYER_MS = 45000;
+  const WAKE_STALE_MS = 12000; // mehr als ein Lebenszeichen verpasst (Server schickt alle 10 s eins)
+  const WAKE_GRACE_MS = 1500;  // nach dem Aufwachen: so lange darf Aufgestautes noch eintreffen
+
+  // Gerät wieder aktiv (Bildschirm an, Netz gewechselt): tote Leitung gleich erkennen statt erst
+  // nach KA_TIMEOUT. link braucht ws, ready, lastFrame und _drop().
+  function wakeLink(link) {
+    const ws = link.ws;
+    const check = () => {
+      if (link.ws === ws && link.ready && Date.now() - link.lastFrame > WAKE_STALE_MS) link._drop();
+    };
+    if (!ws) return;
+    setTimeout(check, WAKE_GRACE_MS);
+    setTimeout(check, WAKE_STALE_MS + 500); // Netz gerade erst gewechselt: fällt erst jetzt auf
+  }
   const WS_QUEUE_MAX = 200;    // Nachrichten, die während eines Neuaufbaus warten dürfen
   function wsUrl() {
     const u = new URL('api/ws', location.href);
@@ -176,7 +204,7 @@
       this.lastFrame = Date.now();
       this._connect();
       this.watch = setInterval(() => {
-        if (this.ws && this.ready && Date.now() - this.lastFrame > KA_TIMEOUT_MS) { try { this.ws.close(); } catch (e) {} }
+        if (this.ws && this.ready && Date.now() - this.lastFrame > KA_TIMEOUT_MS) this._drop();
       }, HEARTBEAT_MS);
     }
     _connect() {
@@ -200,6 +228,9 @@
           this._drain();
         } else if (m.t === 'msgs' && Array.isArray(m.msgs)) {
           m.msgs.forEach((x) => this._incoming(x.peer, x.body));
+        } else if (m.t === 'gone') {
+          const c = this.conns.get(m.peer);
+          if (c) c.goneAt = Date.now();
         } else if (m.t === 'error') {
           if (m.status === 401) { this.halted = true; this.emit('error', { type: 'game-password' }); }
           else if (m.status === 429 && m.error === 'too many attempts') { this.halted = true; this.emit('error', { type: 'game-password', lockedFor: m.retryAfter || 60 }); }
@@ -209,6 +240,14 @@
       ws.onclose = () => this._down(ws);
       ws.onerror = () => {};
     }
+    // Tote Leitung sofort aufgeben: Auf ein sauberes Ende (onclose) wartet der Browser sonst noch Sekunden
+    _drop() {
+      const ws = this.ws;
+      if (!ws) return;
+      try { ws.close(); } catch (e) {}
+      this._down(ws);
+    }
+    wake() { wakeLink(this); }
     _down(ws) {
       if (ws && this.ws !== ws) return;
       this.ws = null;
@@ -313,10 +352,14 @@
     }
     _check() {
       if (this.closed) return;
-      if (this.ws && this.ready && Date.now() - this.lastFrame > KA_TIMEOUT_MS) { try { this.ws.close(); } catch (e) {} }
+      if (this.ws && this.ready && Date.now() - this.lastFrame > KA_TIMEOUT_PLAYER_MS) return this._drop();
       // Host zu lange weg → Verbindung gilt als beendet (player.js verbindet neu)
       if (this.joined && !this.hostOnline && Date.now() - this.hostSeenAt > CONN_TIMEOUT_MS) this._end(true);
     }
+    // Tote Leitung: neu beitreten statt fortsetzen. Der Server hat Nachrichten evtl. noch in die tote
+    // Leitung geschickt; beim Beitreten kommt der ganze Spielstand frisch.
+    _drop() { this._end(true); }
+    wake() { wakeLink(this); }
     _down(ws) {
       if (ws && this.ws !== ws) return;
       this.ws = null;
@@ -385,6 +428,7 @@
       this.conns.add(c);
       return c;
     }
+    wake() { this.conns.forEach((c) => c.wake()); }
     reconnect() {}
     destroy() {
       if (this.destroyed) return;

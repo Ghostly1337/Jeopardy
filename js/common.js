@@ -6,7 +6,7 @@
   const SET_KEY = 'jeopardy.set';
   // Bei jeder Änderung am Spiel-Code hochzählen: Handys mit anderem Stand laden sich dann neu,
   // statt z. B. neue Fragearten falsch anzuzeigen.
-  const APP_VERSION = '2026-12-23.2';
+  const APP_VERSION = '2026-12-24.1';
   const STATE_KEY = 'jeopardy.state';
   const ROOM_KEY = 'jeopardy.room';
   const PEER_PREFIX = 'jeop-ghostly-';
@@ -1260,9 +1260,35 @@
     el.appendChild(frag);
   }
 
+  // Bildschirm wach halten (Screen Wake Lock). Der Browser gibt die Sperre frei, sobald die Seite
+  // verdeckt ist; deshalb beim Zurückkommen neu anfordern. Manche Geräte erlauben es erst nach einem Tipp.
+  let wakeLock = null;
+  let wakePending = false;
+  async function lockScreen() {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || wakeLock || wakePending) return;
+    wakePending = true;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (e) {}
+    wakePending = false;
+  }
+  function keepAwake() {
+    lockScreen();
+    document.addEventListener('visibilitychange', lockScreen);
+    document.addEventListener('click', lockScreen);
+  }
+  // Seite wieder sichtbar oder Netz zurück
+  function onWake(fn) {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fn(); });
+    window.addEventListener('online', fn);
+    window.addEventListener('pageshow', (e) => { if (e.persisted) fn(); });
+  }
+
   window.J = {
     PIXEL_STEPS, ZOOM_STEPS, imgSteps, imgMode, pixelLevel, pixelate, zoomCrop,
     CLUE_KINDS, isSpecialKind, parseNumber, estimateWinners, orderItems, shufflePerm, randomPerm, choicePerm, cryptoRandom, isPerm, orderCorrect, JOKERS, jokerInfo, jokerBlock, whoIsUp, hintPattern, OTHER_SHARES, DEFAULT_OTHER_SHARE, cleanShare, shareOf, HINT_TYPES, hintType, hintFor, judgePoints,
+    keepAwake, onWake,
     APP_VERSION, CATS, ROWS, ROUNDS, SET_KEY,
     pointsFor, defaultSet, normalizeSet, defaultState,
     loadSet, saveSet, loadState, saveState,

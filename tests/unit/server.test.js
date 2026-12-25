@@ -130,3 +130,27 @@ test('CSP-Meldungen: nur angemeldet, nur POST, landen gekürzt und ohne Query im
   for (let i = 0; i < 70; i++) logCspReport(report, null, t, (l) => lines.push(l));
   assert.ok(lines.length <= 60, 'höchstens 60 Zeilen pro Minute');
 });
+
+test('Schwache Leitung: verpasste Pings kappen die Verbindung nicht sofort, eine tote schon', async () => {
+  const { WS_LIMITS } = await import('../../lib/ws-hub.mjs');
+  const { startServer } = await import('../../server.mjs');
+  const { keepaliveMs, deadAfterMs } = WS_LIMITS;
+  assert.ok(deadAfterMs >= 4 * keepaliveMs, 'mehrere verpasste Pings sind erlaubt');
+  Object.assign(WS_LIMITS, { keepaliveMs: 50, deadAfterMs: 1000 });
+  let s;
+  try {
+    s = await startServer({ port: 0, host: '127.0.0.1', env: { JEOPARDY_PASSWORD: PW } });
+    const ws = new WebSocket(`ws://127.0.0.1:${s.port}/api/ws`, {
+      headers: { cookie, origin: `http://127.0.0.1:${s.port}` }, autoPong: false,
+    });
+    const start = Date.now();
+    const closed = new Promise((r) => ws.on('close', () => r(Date.now() - start)));
+    ws.on('error', () => {});
+    await new Promise((r) => ws.on('open', r));
+    const ms = await closed;
+    assert.ok(ms >= 900, `erst nach deadAfterMs getrennt (${ms} ms)`);
+  } finally {
+    Object.assign(WS_LIMITS, { keepaliveMs, deadAfterMs });
+    if (s) await s.close();
+  }
+});

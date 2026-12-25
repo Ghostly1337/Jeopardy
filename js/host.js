@@ -1363,22 +1363,9 @@
     });
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') keepAwake();
-  });
-
-  // Bildschirm am Handy wach halten, solange das Host-Pult offen ist
-  let wakeLock = null;
-  async function keepAwake() {
-    try {
-      if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLock) {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
-      }
-    } catch (e) {}
-  }
-  keepAwake();
-  document.addEventListener('click', keepAwake, { once: true });
+  // Bildschirm wach halten, solange das Host-Pult offen ist; nach Standby Verbindung sofort prüfen
+  J.keepAwake();
+  J.onWake(() => { if (peer) peer.wake(); });
 
   window.addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
 
